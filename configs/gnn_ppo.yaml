@@ -1,0 +1,28 @@
+# GNN-PPO, main runs (PLAN.md sections 5-6). 10x10, trained with disruptions (severity medium).
+# budget_transitions is PROVISIONAL: T_main is frozen after the pilot (~20 min per run on the slower device).
+name: gnn_ppo
+size: [10, 10]
+severity: medium
+batch: 64                     # B parallel episodes per PPO iteration
+budget_transitions: 6400000   # T_main (provisional)
+snapshot_budgets: [3200000]   # T_abl = T_main / 2: best-val checkpoint kept for the ablations
+device: auto                  # auto | cuda | mps | cpu
+model: {conv: gin, layers: 2, hidden: 64, heads: 4}
+ppo:
+  lr: 3.0e-4
+  lr_schedule: constant       # PLAN: constant, so a run's T_abl snapshot equals a shorter run
+  clip: 0.2
+  epochs: 4
+  minibatch_size: 1024
+  ent_coef: 0.01
+  vf_coef: 0.5
+  gamma: 1.0
+  gae_lambda: 0.95
+  max_grad_norm: 0.5
+val:
+  count: 100
+  scenarios: 2                # per instance and disrupted severity
+  severities: [none, medium]
+  select: medium              # best checkpoint = lowest mean greedy makespan at this severity
+  every: 10                   # iterations
+  reference_csv: null         # CP-SAT rows from run_baselines.py, for gaps (optional)

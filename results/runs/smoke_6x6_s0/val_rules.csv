@@ -1,0 +1,3 @@
+severity,rule,makespan,gap_pct
+none,MOPNR,555.3,12.208866613353342
+medium,MOPNR,1092.55,28.069088865508917

@@ -10,3 +10,6 @@ data/
 # Assignment brief: kept locally, not published
 docs/brief.txt
 docs/GNN_RL_Undergraduate_Project_Assignment.docx
+
+# Model checkpoints (binary; on Colab they live on Drive)
+*.pt

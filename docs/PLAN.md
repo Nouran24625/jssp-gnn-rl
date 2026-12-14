@@ -313,6 +313,15 @@ The validator runs on **every** evaluated schedule; a failure is counted and log
 - **M0, 12-14:** env, validator, instances, dynamics, tests, env benchmark.
 - **M1, 12-15:** rules, CP-SAT (static, reactive, hindsight), Taillard download. The Mac CP-SAT jobs start.
 - **M2, 12-15/16:** GNN-PPO and MLP-PPO, smoke test on 6×6, full pilot timing, T_main frozen.
+  *Status 12-14:* GNN-PPO done (`models/gnn.py`, `rl/ppo.py`, `rl/trainer.py`, `scripts/train.py`,
+  `scripts/evaluate.py`). Smoke test passed on the Mac CPU: `results/runs/smoke_6x6_s0/`,
+  `results/eval_smoke_6x6.csv`. Mac pilot: `results/pilot_ppo.csv`. Still to do: MLP-PPO, the T4 pilot,
+  freezing T_main.
+  Implementation notes: (a) message passing is written in plain PyTorch on a dense (B, N, 4)
+  neighbour index (each node has at most a job predecessor and successor and a machine predecessor and
+  successor), so torch_geometric is not used; (b) the GIN has separate weights per edge type *and
+  direction* (job pred, job succ, machine pred, machine succ); (c) `lr_schedule` supports `linear`, but
+  the configs keep `constant`, as planned.
 - **M3, 12-16:** imitation, then tuning.
 - **M4, 12-16/18:** main runs and ablations (Colab plus the Mac).
 - **M5, 12-18/19:** evaluation, tables, figures, README, the Word report and the slides.

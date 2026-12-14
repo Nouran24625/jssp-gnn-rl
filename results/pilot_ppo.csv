@@ -1,0 +1,5 @@
+size,severity,device,device_name,batch,iterations,transitions_per_iteration,s_per_iteration_mean,s_per_iteration_std,rollout_s_mean,update_s_mean,trans_per_s,torch_threads,parameters,machine,python,torch
+6x6,medium,cpu,arm,64,5,3072,1.521,0.185,0.226,1.295,2019.5,4,75460,Darwin arm64,3.13.9,2.13.0
+6x6,medium,mps,arm,64,5,3072,2.125,0.174,0.388,1.737,1445.4,4,75460,Darwin arm64,3.13.9,2.13.0
+10x10,medium,cpu,arm,64,5,7680,10.882,0.3,1.231,9.651,705.8,4,75460,Darwin arm64,3.13.9,2.13.0
+10x10,medium,mps,arm,64,5,7680,17.428,1.34,1.983,15.445,440.7,4,75460,Darwin arm64,3.13.9,2.13.0
