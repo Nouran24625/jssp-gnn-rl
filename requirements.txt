@@ -1,14 +1,15 @@
-# Target: Google Colab, Python 3.12 runtime (Runtime > Change runtime type > Runtime version).
-# Colab's default runtime is now Python 3.13, where numpy 2.0.2 and pandas 2.2.2 have no wheels.
-# Versions marked [colab] are preinstalled on Colab's last 3.12 GPU image
-# (googlecolab/backend-info, 2026-08-07). The other two have Python 3.12 Linux wheels on PyPI.
-# Not yet installed and tested together: to be verified on Colab in M1.
-numpy==2.0.2            # [colab]
-pandas==2.2.2           # [colab]
-scipy==1.16.3           # [colab]
-matplotlib==3.10.0      # [colab]
-PyYAML==6.0.3           # [colab]
-pytest==8.4.2           # [colab]
-torch==2.11.0           # [colab] 2.11.0+cu128
-torch-geometric==2.7.0
+# Target: Google Colab's DEFAULT runtime (Python 3.13).
+#
+# Shipped with Colab, so deliberately unpinned (pip keeps the preinstalled build). The exact versions
+# of each run are recorded in results/environment.txt by colab/run_all.ipynb.
+numpy
+pandas
+scipy
+matplotlib
+torch
+PyYAML
+pytest
+
+# Installed on top of Colab, so pinned.
+torch-geometric==2.8.1
 ortools==9.15.6755
