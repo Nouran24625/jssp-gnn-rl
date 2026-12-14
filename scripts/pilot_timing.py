@@ -71,7 +71,7 @@ def ppo_pilot(args) -> list[dict]:
                 scenarios = [sample_scenario(random_instance(n, m, rng), i, severities[cfg["severity"]],
                                              due_factor) for i in range(args.batch)]
                 t0 = time.perf_counter()
-                ro = collect(policy, scenarios, dev, gen)
+                ro = collect(policy, scenarios, dev, gen, ppo_cfg.reward)
                 t1 = time.perf_counter()
                 update(policy, opt, ro, ppo_cfg, gen)
                 if device == "mps":

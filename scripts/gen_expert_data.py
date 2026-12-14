@@ -51,6 +51,8 @@ def main() -> None:
     parser.add_argument("--workers", type=int, help="default: cpsat.num_workers")
     parser.add_argument("--shard", type=int, default=100)
     parser.add_argument("--out", type=Path, help="directory (default: <results>/expert)")
+    parser.add_argument("--skip-existing", action="store_true",
+                        help="do nothing if a complete expert file with at least --count instances exists")
     args = parser.parse_args()
 
     base = yaml.safe_load((ROOT / "configs" / "base.yaml").read_text())
@@ -62,6 +64,11 @@ def main() -> None:
     out = args.out or results_root() / "expert"
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"expert_{args.size}"
+    if args.skip_existing and stem.with_suffix(".npz").exists() and stem.with_suffix(".json").exists():
+        have = json.loads(stem.with_suffix(".json").read_text())["count"]
+        if have >= args.count:
+            print(f"{stem}.npz exists ({have} instances): nothing to do")
+            return
 
     held = held_out_instances(base, n, m, base["splits"]["val"]["count"])
     sampler = TrainSampler(n, m, base["root_seed"], EXPERT_STREAM, held)

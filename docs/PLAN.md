@@ -19,7 +19,7 @@ so every method faces exactly the same disruptions and an offline CP-SAT hindsig
 - Compute cut to **about 8 GPU-hours**. Training is on **10×10 only**; 6×6 is used for smoke tests and as a
   smaller-size generalisation test.
 - The main comparison keeps 5 seeds. Ablations use 3 seeds at a smaller budget, and the report says so.
-  Tuning uses 3 configurations per learned method (revised in M3: 18 per method, see section 6).
+  Tuning uses 4 configurations per learned method (3 in v2, briefly 18 in M3; see section 6).
 - All CP-SAT work runs on the Mac CPU in parallel with training. `pilot_timing` compares training speed on
   the Mac (CPU and MPS) with the T4, and the code runs on either.
 - MLP-PPO now scores each candidate operation with an MLP, so it works at any instance size and takes part
@@ -167,7 +167,7 @@ tuning):
 1. **K = 0** message-passing layers (node MLP plus learned mean pool). This is the same architecture and
    hyperparameters as the proposed model with only message passing removed. MLP-PPO is the separately tuned,
    feature-engineered baseline. The two are expected to be close; the ablation is the cleaner test.
-2. **GIN vs GAT** (GATv2, 4 heads), with the parameter count matched within ±10 %.
+2. **GIN vs GAT** (GATv2, 4 heads, hidden 72: 75,530 parameters against GIN's 75,460 at hidden 64).
 3. **Static-trained vs disruption-trained** (severity `none` vs `medium`).
 4. **Reward**: dense LB-decrease vs sparse terminal −C_max/S.
 
@@ -184,33 +184,37 @@ checkpoint is kept. Checkpoints go to Drive on Colab (or to `results/` on the Ma
 automatically. `device: auto | cuda | mps | cpu`; the device and wall time are logged for every run.
 
 **Fair budget:** every learned method gets the same number of env transitions:
-- main: T_main;
+- main: T_main (`budget_transitions` in `configs/gnn_ppo.yaml`; MLP-PPO must match);
 - ablation: T_abl = T_main/2;
 - tuning: T_tune = T_main/4.
 
-Imitation gets the same wall-clock cap as GNN-PPO at the matching budget. T_main is fixed after the pilot so
-that one GNN-PPO run takes about 20 min on the slower of the two devices.
+Imitation gets the mean training wall time of the matching GNN-PPO runs as its cap (`train_all.py`,
+`tune.py`). T_main is checked with the T4 pilot so that one run takes at most about 40 min.
 
-**Tuning** (validation only, 1 seed, T_tune; `configs/tune_grid.yaml`). Each learned method gets a full
-grid of the **same size, 3 × 2 × 3 = 18 configurations** (revised in M3; previously 3):
-- PPO methods (GNN-PPO, MLP-PPO): lr ∈ {1e-4, 3e-4, 1e-3} × GAE λ ∈ {0.95, 1.0} × entropy coefficient
-  ∈ {0.01, 0.05, 0.1}.
-- Imitation: lr ∈ {1e-4, 3e-4, 1e-3} × weight decay ∈ {0, 1e-4} × label smoothing ∈ {0, 0.05, 0.1}
-  (it has no λ or entropy bonus; these are the counterparts with the same number of values).
+**Tuning** (validation only, 1 seed, T_tune; `scripts/tune.py`, `configs/tune_grid.yaml`). Each learned
+method gets a grid of the **same size, 2 × 2 = 4 configurations**:
+- PPO methods (GNN-PPO, MLP-PPO): GAE λ ∈ {0.95, 1.0} × entropy coefficient ∈ {0.01, 0.1}, at the default
+  learning rate 3e-4.
+- Imitation: lr ∈ {3e-4, 1e-4} (default, default/3) × weight decay ∈ {0, 1e-4}. No label smoothing.
 
-The selection metric is mean validation makespan at severity `medium`. A split guard means test sets cannot
-be loaded during tuning.
+The selection metric is mean validation makespan at severity `medium`. The trainers evaluate validation
+instances only; test instances are generated during tuning solely to reject them from training by hash. No
+winner is picked for a method until its whole grid has finished. The grid is small, so the report says that
+tuning was light.
 
-**Experiments**
-- **E1, static:** the 10×10 test set.
-- **E2, generalisation:** the 10×10-trained models on 6×6, 15×15 … 30×20 and Taillard ta01–ta80 (gap vs BKS).
-  This now includes MLP-PPO.
-- **E3, dynamic:** all methods at severities low, medium and high, and each disruption type on its own.
-- **E4, robustness:** a severity sweep, static-trained vs disruption-trained.
-- **E5, recovery probe:** one breakdown on the bottleneck machine at 25 % or 50 % of the horizon, with
-  repair length ∈ {0.5, 1, 2, 4}·p̄.
-- **E6, ablations.**
-- **E7, cost:** training time, inference time and CP-SAT time.
+**Experiments** (`scripts/run_all_experiments.py`, `configs/experiments.yaml`; greedy decoding, from saved
+checkpoints):
+- **E1, main comparison:** the 10×10 test set, static and `medium`.
+- **E2, generalisation:** the 10×10-trained models on 15×15, 20×15, 30×20 and Taillard ta01–ta80 (gap vs
+  BKS), static.
+- **E3, dynamic robustness:** severity sweep none/low/medium/high, including static-trained vs
+  disruption-trained GNN-PPO at T_abl with 3 seeds.
+- **E4, ablations:** k0, GAT and sparse reward, 3 seeds, against GNN-PPO's T_abl checkpoints.
+- **E5, runtime:** seconds per instance, one at a time, and training wall time.
+
+Not in the pipeline (dropped from the earlier list for time): 6×6 and 20×20 generalisation, disruption types
+one at a time, and the single-breakdown recovery probe. The first two are config entries away; the probe
+would need new scenario code.
 
 **Metrics:**
 - Makespan.
@@ -224,8 +228,8 @@ be loaded during tuning.
 - Inference time per instance.
 - Training wall time.
 
-**Statistics:** mean ± std across seeds, with a 95 % t-CI. Wilcoxon signed-rank tests on seed-averaged,
-per-instance makespans. All tables and figures are generated from saved CSVs, and failed runs are listed in
+**Statistics:** mean ± std across seeds, with a 95 % t-CI. Paired Wilcoxon signed-rank tests on seed- and
+scenario-averaged per-instance makespans, Holm-corrected within each set and severity. All tables and figures are generated from saved CSVs, and failed runs are listed in
 `results/runs_status.csv`.
 
 **CP-SAT reproducibility.** Settings are in `configs/base.yaml` (`cpsat`) and are written to every CP-SAT
@@ -259,13 +263,13 @@ T_main is then set and frozen in `configs/` before any main run.
 | block | runs | est. minutes each | GPU-h |
 |---|---|---|---|
 | Pilot timing | 1 | 10 | 0.2 |
-| Tuning: 3 methods × 18 configs, T_tune (was 3 × 3 = 9 runs, 1.0 GPU-h) | 54 | ~7 | 6.3 |
+| Tuning: 3 methods × 4 configs, T_tune | 12 | ~5 | 1.0 |
 | Main: GNN-PPO × 5 seeds, T_main | 5 | ~20 | 1.7 |
 | Main: MLP-PPO × 5 seeds, T_main | 5 | ~15 | 1.3 |
 | Main: Imitation GNN × 5 seeds | 5 | ~8 | 0.7 |
 | Ablations: k0, GAT, sparse reward, static-trained, × 3 seeds, T_abl | 12 | ~10 | 2.0 |
-| Evaluation of learned models (all test sets) | — | — | ~0.5 |
-| **Total** | **82** | | **≈ 12.7** (over the 8 GPU-h target since the M3 grid change: to be resolved before tuning) |
+| Evaluation of learned models (E1–E5) | — | — | ~1.0 |
+| **Total** | **40** | | **≈ 7.9** |
 
 **On the Mac (CPU, in parallel):**
 - CP-SAT expert labels: 1000 × 10×10 instances, estimated about 1 h; measured 118 s (done 12-14).
@@ -333,9 +337,10 @@ The validator runs on **every** evaluated schedule; a failure is counted and log
   `results/runs/smoke_mlp_6x6_s0/` (600k transitions, same settings as the GNN-PPO smoke test) and
   `results/runs/smoke_imitation_6x6_s0/` (10 epochs), evaluated in
   `results/eval_smoke_mlp_imitation_6x6.csv`. These are pipeline checks at tiny budgets, not results.
-  `configs/tune_grid.yaml` has 18 configurations per method; torch_geometric is out of requirements.txt.
-  Still to do: `scripts/tune.py`, the T4 pilot, freezing T_main and the imitation wall-clock cap, and
-  bringing the compute plan back to about 8 GPU-hours after the grid change (section 7).
+  torch_geometric is out of requirements.txt.
+  *Status 12-15:* tuning grid cut to 4 per method; the experiment pipeline is written (`tune.py`,
+  `train_all.py`, `run_all_experiments.py`, `make_tables.py`, `make_figures.py`, the Colab notebook) and
+  checked end to end on 6×6 with tiny budgets. Still to do: the T4 pilot and confirming T_main.
 - **M4, 12-16/18:** main runs and ablations (Colab plus the Mac).
 - **M5, 12-18/19:** evaluation, tables, figures, README, the Word report and the slides.
 
@@ -344,13 +349,14 @@ The validator runs on **every** evaluated schedule; a failure is counted and log
 ```
 README.md  requirements.txt  pyproject.toml
 configs/   base.yaml dynamics.yaml gnn_ppo.yaml mlp_ppo.yaml imitation.yaml smoke_{,mlp_,imitation_}6x6.yaml
-           ablation_{k0,gat,sparse,static}.yaml tune_grid.yaml
+           tune_grid.yaml experiments.yaml experiments_smoke.yaml
 src/jssp/  __init__.py instances.py dynamics.py env.py validator.py heuristics.py cpsat.py
-           models/{gnn.py,mlp.py} rl/{ppo.py,trainer.py} expert.py imitation.py evaluate.py plots.py utils.py
-scripts/   download_taillard.py make_splits.py gen_expert_data.py pilot_timing.py tune.py train.py
-           run_baselines.py evaluate.py run_all_experiments.py make_tables.py make_figures.py
+           models/{gnn.py,mlp.py} rl/{ppo.py,trainer.py} expert.py imitation.py evaluate.py experiments.py
+           analysis.py utils.py
+scripts/   download_taillard.py gen_expert_data.py pilot_timing.py record_environment.py tune.py train.py
+           train_all.py run_baselines.py evaluate.py run_all_experiments.py make_tables.py make_figures.py
 tests/     test_instances.py test_dynamics.py test_env.py test_masking.py test_validator.py
-           test_makespan_reward.py (M1: test_cpsat_replay.py)
+           test_makespan_reward.py test_cpsat_replay.py test_pipeline.py ...
 colab/run_all.ipynb   results/   report/   docs/
 ```
 

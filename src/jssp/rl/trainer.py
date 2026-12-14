@@ -11,6 +11,7 @@ are never loaded here. Every validation schedule goes through the independent va
 """
 from __future__ import annotations
 
+import json
 import math
 import shutil
 import time
@@ -147,7 +148,7 @@ def train(cfg: dict, seed: int, run_dir: Path, *, max_iterations: int | None = N
         sampler.rng.bit_generator.state = ck["sampler_rng"]
         sampler.rejected = ck["sampler_rejected"]
         scen_rng.bit_generator.state = ck["scenario_rng"]
-        gen.set_state(ck["torch_gen"])
+        gen.set_state(ck["torch_gen"].cpu())  # map_location moved it
         state = ck["state"]
         for name in ("train_log.csv", "val_log.csv"):
             _truncate_csv(run_dir / name, state["iteration"])
@@ -206,7 +207,7 @@ def train(cfg: dict, seed: int, run_dir: Path, *, max_iterations: int | None = N
             else:
                 scenarios.append(sample_scenario(
                     inst, int(scen_rng.integers(2**31)), severities[severity], due_factor))
-        ro = collect(policy, scenarios, dev, gen)
+        ro = collect(policy, scenarios, dev, gen, ppo_cfg.reward)
         t1 = time.perf_counter()
         stats = update(policy, optimizer, ro, ppo_cfg, gen)
         lr = scheduler.get_last_lr()[0]
@@ -227,4 +228,6 @@ def train(cfg: dict, seed: int, run_dir: Path, *, max_iterations: int | None = N
             "rejected_instances": sampler.rejected, "device": dev.type}])
         if state["iteration"] % val_cfg["every"] == 0 or state["iteration"] == stop:
             validate_and_checkpoint()
+    if state["iteration"] >= total_iterations:  # marks a complete run for the experiment scripts
+        (run_dir / "done.json").write_text(json.dumps({**state, "device": dev.type}) + "\n")
     return state

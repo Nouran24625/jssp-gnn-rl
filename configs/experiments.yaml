@@ -1,0 +1,57 @@
+# The whole experiment pipeline (tune.py -> train_all.py -> run_all_experiments.py -> make_tables.py,
+# make_figures.py). Budgets are derived from configs/gnn_ppo.yaml budget_transitions = T_main:
+# ablations T_main / 2, tuning T_main / 4.
+name: main
+methods:                        # learned methods of the main comparison
+  gnn_ppo: configs/gnn_ppo.yaml
+  mlp_ppo: configs/mlp_ppo.yaml
+  imitation: configs/imitation.yaml
+tune_grid: configs/tune_grid.yaml
+overrides: {}                   # applied to every training config (used by the smoke test)
+seeds: [0, 1, 2, 3, 4]
+ablation_seeds: [0, 1, 2]
+ablations:                      # changes to the tuned GNN-PPO; all trained at T_main / 2
+  abl_k0: {model.layers: 0}
+  abl_gat: {model.conv: gat, model.hidden: 72}   # 75,530 parameters vs 75,460 for GIN
+  abl_sparse: {ppo.reward: sparse}
+  abl_static: {severity: none, val.select: none}   # selects its checkpoint without disruptions too
+rules: [FIFO, SPT, LPT, MWKR, MOPNR, CR, Random]
+
+# Instance sets. Static = severity none; otherwise `scenarios` scenarios per instance and severity.
+sets:
+  test_10x10: {split: test, size: 10x10, count: 100, scenarios: 3}
+  gen_15x15: {split: gen, size: 15x15, count: 50, scenarios: 1}
+  gen_20x15: {split: gen, size: 20x15, count: 50, scenarios: 1}
+  gen_30x20: {split: gen, size: 30x20, count: 50, scenarios: 1}
+  taillard: {taillard: [1, 80]}
+
+# Method names: rules (= all of `rules`), cpsat_offline, cpsat_reactive, the learned methods and
+# ablations above, and gnn_ppo@abl (the GNN-PPO checkpoint at the ablation budget: the fair reference).
+# `compare` = [reference method, [others]] for paired Wilcoxon tests ("rules" = each rule).
+experiments:
+  e1_main:
+    sets: [test_10x10]
+    severities: [none, medium]
+    methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation]
+    compare: [gnn_ppo, [mlp_ppo, imitation, cpsat_reactive, rules]]
+  e2_generalisation:
+    sets: [gen_15x15, gen_20x15, gen_30x20, taillard]
+    severities: [none]
+    methods: [rules, cpsat_offline, gnn_ppo, mlp_ppo, imitation]
+    compare: [gnn_ppo, [mlp_ppo, imitation, rules]]
+  e3_robustness:
+    sets: [test_10x10]
+    severities: [none, low, medium, high]
+    methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation, gnn_ppo@abl, abl_static]
+    compare: [gnn_ppo@abl, [abl_static]]
+  e4_ablations:
+    sets: [test_10x10]
+    severities: [none, medium]
+    methods: [cpsat_offline, gnn_ppo@abl, abl_k0, abl_gat, abl_sparse]
+    compare: [gnn_ppo@abl, [abl_k0, abl_gat, abl_sparse]]
+
+# E5: wall time per instance, one instance at a time (first `instances` of each set, seed 0).
+runtime:
+  sets: [test_10x10, gen_15x15, gen_20x15, gen_30x20]
+  instances: 3
+  methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation]

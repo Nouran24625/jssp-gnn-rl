@@ -37,6 +37,7 @@ class PPOConfig:
     gae_lambda: float = 0.95
     max_grad_norm: float = 0.5
     normalize_adv: bool = True
+    reward: str = "dense"  # dense (lower-bound decrease) | sparse (terminal -C_max / S; ablation)
 
     @classmethod
     def from_dict(cls, d: dict) -> "PPOConfig":
@@ -85,8 +86,10 @@ class Rollout:
 
 @torch.no_grad()
 def collect(policy: nn.Module, scenarios: Sequence[Scenario], device: torch.device,
-            generator: torch.Generator | None = None) -> Rollout:
+            generator: torch.Generator | None = None, reward_kind: str = "dense") -> Rollout:
     """Run B complete episodes, sampling from the policy."""
+    if reward_kind not in ("dense", "sparse"):
+        raise ValueError(f"unknown reward {reward_kind!r}")
     env = VecEnv()
     obs = env.reset(scenarios)
     done = env.done.copy()
@@ -102,6 +105,15 @@ def collect(policy: nn.Module, scenarios: Sequence[Scenario], device: torch.devi
         steps.append({**o, "actions": action, "logp": logp, "values": value,
                       "rewards": torch.from_numpy(reward).float(), "alive": alive})
     stack = {k: torch.stack([s[k].to(device) for s in steps]) for k in steps[0]}
+    if reward_kind == "sparse":  # one reward, at each episode's last decision
+        alive = stack["alive"]
+        last = alive.sum(0) - 1
+        scale = torch.tensor([s.scale for s in scenarios], dtype=torch.float32, device=device)
+        final = torch.from_numpy(env.makespan()).float().to(device)
+        stack["rewards"] = torch.zeros_like(stack["rewards"])
+        columns = torch.arange(len(scenarios), device=device)
+        ran = last >= 0
+        stack["rewards"][last[ran], columns[ran]] = -(final / scale)[ran]
     return Rollout(
         obs={k: stack[k] for k in OBS_KEYS}, actions=stack["actions"], logp=stack["logp"],
         values=stack["values"], rewards=stack["rewards"], alive=stack["alive"],

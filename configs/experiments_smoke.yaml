@@ -1,0 +1,58 @@
+# End-to-end pipeline check on 6x6 with tiny budgets (minutes on a laptop). The numbers it produces
+# mean nothing and RESULTS.md says so. Write it to a throwaway directory:
+#   python scripts/tune.py --config configs/experiments_smoke.yaml --results /tmp/smoke
+name: SMOKE
+methods:
+  gnn_ppo: configs/gnn_ppo.yaml
+  mlp_ppo: configs/mlp_ppo.yaml
+  imitation: configs/imitation.yaml
+tune_grid: configs/tune_grid.yaml
+overrides:
+  size: [6, 6]
+  batch: 8
+  budget_transitions: 9216      # 24 iterations of 8 x 48; T_abl 12, T_tune 6
+  val.count: 4
+  val.scenarios: 1
+  val.every: 3
+  data.instances: 20
+  imitation.epochs: 2
+seeds: [0, 1]
+ablation_seeds: [0, 1]
+ablations:
+  abl_k0: {model.layers: 0}
+  abl_gat: {model.conv: gat, model.hidden: 72}
+  abl_sparse: {ppo.reward: sparse}
+  abl_static: {severity: none, val.select: none}
+rules: [SPT, MOPNR, Random]
+sets:
+  test_6x6: {split: test, size: 6x6, count: 6, scenarios: 2}
+  gen_15x15: {split: gen, size: 15x15, count: 2, scenarios: 1}
+  taillard: {taillard: [1, 2]}
+experiments:
+  e1_main:
+    sets: [test_6x6]
+    severities: [none, medium]
+    methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation]
+    compare: [gnn_ppo, [mlp_ppo, imitation, cpsat_reactive, rules]]
+  e2_generalisation:
+    sets: [gen_15x15, taillard]
+    severities: [none]
+    methods: [rules, cpsat_offline, gnn_ppo, mlp_ppo, imitation]
+    compare: [gnn_ppo, [mlp_ppo, imitation, rules]]
+  e3_robustness:
+    sets: [test_6x6]
+    severities: [none, low, medium, high]
+    methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation, gnn_ppo@abl, abl_static]
+    compare: [gnn_ppo@abl, [abl_static]]
+  e4_ablations:
+    sets: [test_6x6]
+    severities: [none, medium]
+    methods: [cpsat_offline, gnn_ppo@abl, abl_k0, abl_gat, abl_sparse]
+    compare: [gnn_ppo@abl, [abl_k0, abl_gat, abl_sparse]]
+runtime:
+  sets: [test_6x6, gen_15x15]
+  instances: 1
+  methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation]
+cpsat:                          # overrides configs/base.yaml
+  time_limit_synthetic: 2
+  time_limit_taillard: 2

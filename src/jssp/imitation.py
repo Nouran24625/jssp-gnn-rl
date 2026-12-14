@@ -129,7 +129,7 @@ def train_imitation(cfg: dict, seed: int, run_dir: Path, *, max_epochs: int | No
         ck = torch.load(last, map_location=dev, weights_only=False)
         policy.load_state_dict(ck["model"])
         optimizer.load_state_dict(ck["optimizer"])
-        gen.set_state(ck["torch_gen"])
+        gen.set_state(ck["torch_gen"].cpu())  # map_location moved it
         state = ck["state"]
         for name in ("train_log.csv", "val_log.csv"):
             _truncate_csv(run_dir / name, state["iteration"])
@@ -207,4 +207,7 @@ def train_imitation(cfg: dict, seed: int, run_dir: Path, *, max_epochs: int | No
         validate_and_checkpoint()  # stopped by the wall-clock cap between validations
     (run_dir / "run_info.json").write_text(json.dumps(
         {"method": "imitation", "expert_data": path.name, "pairs": n_pairs, **state}, indent=2) + "\n")
+    capped = icfg.max_wall_s is not None and state["wall_s"] >= icfg.max_wall_s
+    if state["iteration"] >= icfg.epochs or capped:  # complete (not stopped by max_epochs)
+        (run_dir / "done.json").write_text(json.dumps({**state, "device": dev.type}) + "\n")
     return state
