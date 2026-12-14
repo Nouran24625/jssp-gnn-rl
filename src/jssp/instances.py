@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -123,3 +124,11 @@ def parse_taillard(text: str, name: str = "") -> Instance:
     times = _numbers(lines[t_at + 1 : m_at]).reshape(n, m)
     machines = _numbers(lines[m_at + 1 : m_at + 1 + n]).reshape(n, m) - 1
     return Instance(machines, times, name)
+
+
+def load_taillard(directory: str | Path, name: str) -> Instance:
+    """One of ta01..ta80, as written by scripts/download_taillard.py."""
+    path = Path(directory) / f"{name}.txt"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing; run scripts/download_taillard.py")
+    return parse_taillard(path.read_text(), name)

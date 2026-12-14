@@ -317,6 +317,14 @@ class VecEnv:
             "t": self.t.copy(),
         }
 
+    def candidate_starts(self) -> np.ndarray:
+        """Earliest start of every candidate under what is known now, shape (B, N); INF elsewhere."""
+        rows = self._rows[:, None]
+        node = np.arange(self.J) * self.m + np.minimum(self.next_k, self.m - 1)
+        starts = np.full((self.B, self.N), INF)
+        starts[rows, node] = np.where(self._mask[rows, node], self._est, starts[rows, node])
+        return starts
+
     # ------------------------------------------------------------------ results
 
     def schedule(self, b: int) -> tuple[np.ndarray, np.ndarray]:

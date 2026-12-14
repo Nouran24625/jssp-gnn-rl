@@ -154,9 +154,9 @@ differs. Every produced schedule goes through the independent validator.
 
 | method | kind | notes |
 |---|---|---|
-| FIFO, SPT, LPT, MWKR, MOPNR, CR, Random | dispatching rules | Priority among candidates; ties go to the lowest job id. Random: 5 seeds. |
+| FIFO, SPT, LPT, MWKR, MOPNR, CR, Random | dispatching rules | **Non-delay** (M1): priority among the candidates that can start earliest; ties go to the lowest job id. Random: 5 seeds. |
 | CP-SAT static | exact / anytime | Interval model with NoOverlap. 60 s (synthetic) or 300 s (Taillard). Reports UB, proven LB and status. **Runs on the Mac CPU.** |
-| CP-SAT reactive | periodic re-optimisation | Re-solves at every breakdown or arrival, and at least every p̄ time units. Started operations are fixed, known windows are blocked, nominal p is used. Warm-started from the previous plan; 2 s per solve. Mac CPU. |
+| CP-SAT reactive | periodic re-optimisation | Re-solves at every breakdown or arrival, and at least every p̄ time units. Started operations are fixed, committed ones keep their machine order (the env cannot undo a commitment), known windows are blocked, nominal p is used. Warm-started from the previous plan; 2 s per solve. Mac CPU. |
 | CP-SAT hindsight | offline bound | The full scenario is known in advance: UB and a valid LB, 60 s. Mac CPU. |
 | **MLP-PPO** (RL, no GNN) | per-candidate MLP | Each candidate is scored by an MLP over [its own node features (which already include job and machine aggregates: features 4–14) ‖ fixed global statistics (mean and max of the present nodes' raw features, number of candidates, t/S)]. The critic is an MLP over the fixed global statistics. There is no message passing and no learned aggregation over the graph. It works at any size, so it is included in the generalisation experiments. Same PPO, same budget, same tuning grid. |
 | Imitation GNN (GNN, no RL) | behaviour cloning | The same GIN actor, trained on CP-SAT expert trajectories: 1000 static 10×10 instances, labels made on the Mac. The expert picks the candidate with the smallest CP-SAT start. Replaying an optimal start order through our insertion env reproduces the optimal makespan (proof sketch in the code; tested in M1). |

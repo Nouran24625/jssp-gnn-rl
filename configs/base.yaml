@@ -11,3 +11,10 @@ splits:
     "20x15": 50
     "20x20": 50
     "30x20": 50
+# CP-SAT settings (seconds per solve). `workers` is the number of search threads per solve.
+cpsat:
+  time_limit_synthetic: 60
+  time_limit_taillard: 300
+  reactive_time_limit: 2
+  workers: 8
+random_rule_seeds: 5
