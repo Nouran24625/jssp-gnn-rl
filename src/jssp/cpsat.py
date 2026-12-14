@@ -112,7 +112,7 @@ def replan(
     deterministic_limit: float = 2.0,
     workers: int = 1,
     seed: int = 0,
-) -> tuple[np.ndarray | None, str]:
+) -> tuple[np.ndarray | None, str, str]:
     """Plan the unfinished work of a single-episode env using only what is known at time t.
 
     Started operations are fixed. Committed but not started operations keep their machine order
@@ -120,7 +120,12 @@ def replan(
     are unknown; a machine that is down is blocked until its revealed repair time. Durations are
     nominal unless already revealed.
 
-    Returns planned starts (J, m) (INF for jobs that have not arrived), or None, and the status.
+    The objective is lexicographic: minimum makespan, then minimum sum of job completion times,
+    solved in two stages. The second stage gets whatever is left of `deterministic_limit` and keeps
+    the makespan of the first, so it can only break ties.
+
+    Returns planned starts (J, m) (INF for jobs that have not arrived), or None, the status of the
+    makespan stage and the status of the tie-break stage (SKIPPED if it did not run).
     """
     m, N, t = env.m, env.N, int(env.t[0])
     present = np.repeat(env.release[0] <= t, m)
@@ -172,18 +177,41 @@ def replan(
     status = solver.solve(model)
     name = solver.status_name(status)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return None, name
+        return None, name, "SKIPPED"
+
+    free = [o for o in np.flatnonzero(present) if not started[o]]
+    values = {o: solver.value(start[o]) for o in free}
+    tie_name = "SKIPPED"
+    remaining = deterministic_limit - solver.response_proto.deterministic_time
+    if remaining > 0:
+        completions = [end[o] for o in np.flatnonzero(present) if o % m == m - 1]
+        first_total = sum(solver.value(c) for c in completions)
+        best = solver.value(makespan)
+        model.clear_hints()
+        for o in free:
+            model.add_hint(start[o], values[o])
+        model.add_hint(makespan, best)
+        model.add(makespan <= best)
+        model.minimize(sum(completions))
+        second = _solver(remaining, workers, seed, deterministic=True)
+        status2 = second.solve(model)
+        tie_name = second.status_name(status2)
+        if status2 in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            if second.value(sum(completions)) <= first_total:
+                values = {o: second.value(start[o]) for o in free}
+
     plan = np.full(N, INF, np.int64)
     for o in np.flatnonzero(present):
-        plan[o] = start[o] if started[o] else solver.value(start[o])
-    return plan.reshape(env.J, m), name
+        plan[o] = start[o] if started[o] else values[o]
+    return plan.reshape(env.J, m), name, tie_name
 
 
 @dataclass
 class ReactiveStats:
     solves: int = 0
     failed_solves: int = 0  # no solution within the limit: the previous plan was kept
-    unproven_solves: int = 0  # stopped by the limit with a solution not proven optimal
+    unproven_solves: int = 0  # makespan stage stopped by the limit, solution not proven optimal
+    unproven_ties: int = 0  # tie-break stage not run or not proven optimal
 
 
 def run_reactive(
@@ -215,9 +243,10 @@ def run_reactive(
             or jobs != last_jobs
             or not np.array_equal(down, last_down)
         ):
-            new_plan, status = replan(env, plan, deterministic_limit, workers, seed)
+            new_plan, status, tie_status = replan(env, plan, deterministic_limit, workers, seed)
             stats.solves += 1
             stats.unproven_solves += status == "FEASIBLE"
+            stats.unproven_ties += new_plan is not None and tie_status != "OPTIMAL"
             if new_plan is None:
                 stats.failed_solves += 1
                 if plan is None:

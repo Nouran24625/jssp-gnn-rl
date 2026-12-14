@@ -45,7 +45,7 @@ def run_method(method, scenario, seed, cp, offline_limit):
         seed=cp["random_seed"],
     )
     extra = {"solves": stats.solves, "failed_solves": stats.failed_solves,
-             "unproven_solves": stats.unproven_solves}
+             "unproven_solves": stats.unproven_solves, "unproven_ties": stats.unproven_ties}
     return (*env.schedule(0), extra)
 
 

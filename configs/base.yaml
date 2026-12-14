@@ -17,7 +17,8 @@ cpsat:
   time_limit_synthetic: 60
   time_limit_taillard: 300
   num_workers: 8
-  # periodic re-planning: one thread and a limit in CP-SAT deterministic time, so it is reproducible
+  # periodic re-planning: one thread and a limit in CP-SAT deterministic time, so it is reproducible.
+  # The limit covers both stages: makespan, then sum of job completion times as the tie-break.
   reactive_deterministic_limit: 2
   reactive_num_workers: 1
   random_seed: 0

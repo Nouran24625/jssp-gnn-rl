@@ -4,7 +4,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from jssp.cpsat import plan_action, run_reactive, solve_offline
+from jssp.cpsat import plan_action, replan, run_reactive, solve_offline
 from jssp.dynamics import sample_scenario
 from jssp.env import VecEnv
 from jssp.evaluate import schedule_metrics
@@ -83,3 +83,12 @@ def test_reactive_is_reproducible_even_when_the_limit_cuts_solves_off():
     assert stats_a.unproven_solves + stats_a.failed_solves > 0  # the limit did bind
     assert stats_a == stats_b
     np.testing.assert_array_equal(a.schedule(0)[0], b.schedule(0)[0])
+
+
+def test_replan_breaks_makespan_ties_by_total_completion_time():
+    # One machine: every order has makespan 9; only shortest-first gives the least total completion.
+    env = VecEnv()
+    env.reset([make_scenario([[0], [0], [0]], [[5], [1], [3]])])
+    plan, status, tie_status = replan(env)
+    assert (status, tie_status) == ("OPTIMAL", "OPTIMAL")
+    assert plan.ravel().tolist() == [4, 0, 1]
