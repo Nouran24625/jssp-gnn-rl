@@ -74,3 +74,12 @@ def test_reactive_cannot_see_the_future():
     early = a < tau - 99  # started, hence decided, well before tau
     assert early.sum() >= 5
     np.testing.assert_array_equal(a[early], b[early])
+
+
+def test_reactive_is_reproducible_even_when_the_limit_cuts_solves_off():
+    inst = random_instance(10, 10, np.random.default_rng(0))
+    scenario = sample_scenario(inst, 0, SEVERITIES["medium"])
+    (a, stats_a), (b, stats_b) = (run_reactive(scenario, 0.01) for _ in range(2))
+    assert stats_a.unproven_solves + stats_a.failed_solves > 0  # the limit did bind
+    assert stats_a == stats_b
+    np.testing.assert_array_equal(a.schedule(0)[0], b.schedule(0)[0])

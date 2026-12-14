@@ -11,7 +11,9 @@ Replaying a schedule's start order through the env: by induction the env places 
 later than the plan does (the plan's slot is a free gap at or after the operation's ready time, and
 insertion takes the earliest such gap). So an optimal static plan is reproduced at its makespan.
 
-Results with several workers and a time limit are not bit-for-bit reproducible.
+Reproducibility: run_reactive defaults to one worker and a limit in CP-SAT's deterministic time, so it
+returns the same schedule on every run. solve_offline uses several workers and a wall-clock limit: an
+optimal makespan is stable, but the schedule attaining it (and anything cut off by the limit) is not.
 """
 from __future__ import annotations
 
@@ -34,9 +36,15 @@ class SolveResult:
     wall_time: float
 
 
-def _solver(time_limit: float, workers: int, seed: int) -> cp_model.CpSolver:
+def _solver(
+    limit: float, workers: int, seed: int, deterministic: bool = False
+) -> cp_model.CpSolver:
+    """`limit` is wall-clock seconds, or CP-SAT deterministic time units if `deterministic`."""
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = float(time_limit)
+    if deterministic:
+        solver.parameters.max_deterministic_time = float(limit)
+    else:
+        solver.parameters.max_time_in_seconds = float(limit)
     solver.parameters.num_workers = int(workers)
     solver.parameters.random_seed = int(seed) % (2**31 - 1)
     return solver
@@ -101,8 +109,8 @@ def plan_action(plan: np.ndarray, env: VecEnv, mask: np.ndarray, b: int = 0) -> 
 def replan(
     env: VecEnv,
     previous: np.ndarray | None = None,
-    time_limit: float = 2.0,
-    workers: int = 8,
+    deterministic_limit: float = 2.0,
+    workers: int = 1,
     seed: int = 0,
 ) -> tuple[np.ndarray | None, str]:
     """Plan the unfinished work of a single-episode env using only what is known at time t.
@@ -160,7 +168,7 @@ def replan(
                 model.add(start[b] >= end[a])
     model.minimize(makespan)
 
-    solver = _solver(time_limit, workers, seed)
+    solver = _solver(deterministic_limit, workers, seed, deterministic=True)
     status = solver.solve(model)
     name = solver.status_name(status)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -175,13 +183,14 @@ def replan(
 class ReactiveStats:
     solves: int = 0
     failed_solves: int = 0  # no solution within the limit: the previous plan was kept
+    unproven_solves: int = 0  # stopped by the limit with a solution not proven optimal
 
 
 def run_reactive(
     scenario: Scenario,
-    time_limit: float = 2.0,
+    deterministic_limit: float = 2.0,
     period: int | None = None,
-    workers: int = 8,
+    workers: int = 1,
     seed: int = 0,
 ) -> tuple[VecEnv, ReactiveStats]:
     """Re-solve at every breakdown or arrival and at least every `period` time units.
@@ -206,8 +215,9 @@ def run_reactive(
             or jobs != last_jobs
             or not np.array_equal(down, last_down)
         ):
-            new_plan, _ = replan(env, plan, time_limit, workers, seed)
+            new_plan, status = replan(env, plan, deterministic_limit, workers, seed)
             stats.solves += 1
+            stats.unproven_solves += status == "FEASIBLE"
             if new_plan is None:
                 stats.failed_solves += 1
                 if plan is None:

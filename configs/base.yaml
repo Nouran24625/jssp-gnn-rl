@@ -11,11 +11,14 @@ splits:
     "20x15": 50
     "20x20": 50
     "30x20": 50
-# CP-SAT settings (seconds per solve). `workers` is the number of search threads per solve.
+# CP-SAT settings, per solve. num_workers = search threads.
 cpsat:
+  # offline / hindsight bounds: wall-clock seconds, several threads
   time_limit_synthetic: 60
   time_limit_taillard: 300
-  reactive_time_limit: 2
   num_workers: 8
+  # periodic re-planning: one thread and a limit in CP-SAT deterministic time, so it is reproducible
+  reactive_deterministic_limit: 2
+  reactive_num_workers: 1
   random_seed: 0
 random_rule_seeds: 5

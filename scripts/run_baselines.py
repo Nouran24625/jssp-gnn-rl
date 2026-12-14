@@ -41,10 +41,25 @@ def run_method(method, scenario, seed, cp, offline_limit):
             raise RuntimeError(f"CP-SAT found no solution: {result.status}")
         return result.start, result.end, {"cp_status": result.status, "cp_bound": result.bound}
     env, stats = run_reactive(
-        scenario, cp["reactive_time_limit"], workers=cp["num_workers"], seed=cp["random_seed"]
+        scenario, cp["reactive_deterministic_limit"], workers=cp["reactive_num_workers"],
+        seed=cp["random_seed"],
     )
-    extra = {"solves": stats.solves, "failed_solves": stats.failed_solves}
+    extra = {"solves": stats.solves, "failed_solves": stats.failed_solves,
+             "unproven_solves": stats.unproven_solves}
     return (*env.schedule(0), extra)
+
+
+def solver_settings(method: str, cp: dict, offline_limit: float) -> dict:
+    """The CP-SAT settings written to each result row (empty for the dispatching rules)."""
+    if method == "cpsat_offline":
+        limit, kind, workers = offline_limit, "wall_s", cp["num_workers"]
+    elif method == "cpsat_reactive":
+        limit, kind = cp["reactive_deterministic_limit"], "deterministic"
+        workers = cp["reactive_num_workers"]
+    else:
+        return {"time_limit": None, "limit_kind": None, "num_workers": None, "cp_random_seed": None}
+    return {"time_limit": limit, "limit_kind": kind, "num_workers": workers,
+            "cp_random_seed": cp["random_seed"]}
 
 
 def build_scenarios(args, severities, due_factor, root_seed):
@@ -120,7 +135,7 @@ def main() -> None:
     parser.add_argument("--scenarios", type=int, default=1, help="per instance and severity")
     parser.add_argument("--methods", nargs="+", default=list(METHODS), choices=METHODS)
     parser.add_argument("--time-limit", type=float, help="override the offline CP-SAT limit")
-    parser.add_argument("--workers", type=int, help="override CP-SAT threads per solve")
+    parser.add_argument("--workers", type=int, help="override the offline CP-SAT threads per solve")
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "baselines.csv")
     args = parser.parse_args()
 
@@ -147,10 +162,7 @@ def main() -> None:
                     "set": set_name, "split": "" if set_name == "taillard" else args.split,
                     "instance": inst.name, "severity": severity, "scenario": index,
                     "method": method, "seed": seed, "bks": bks.get(inst.name),
-                    "time_limit": {"cpsat_offline": limit,
-                                   "cpsat_reactive": cp["reactive_time_limit"]}.get(method),
-                    "num_workers": cp["num_workers"] if method.startswith("cpsat") else None,
-                    "cp_random_seed": cp["random_seed"] if method.startswith("cpsat") else None,
+                    **solver_settings(method, cp, limit),
                 }
                 t0 = time.perf_counter()
                 try:

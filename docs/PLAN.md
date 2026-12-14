@@ -156,7 +156,7 @@ differs. Every produced schedule goes through the independent validator.
 |---|---|---|
 | FIFO, SPT, LPT, MWKR, MOPNR, CR, Random | dispatching rules | **Non-delay** (M1): priority among the candidates that can start earliest; ties go to the lowest job id. Random: 5 seeds. |
 | CP-SAT static | exact / anytime | Interval model with NoOverlap. 60 s (synthetic) or 300 s (Taillard). Reports UB, proven LB and status. **Runs on the Mac CPU.** |
-| CP-SAT reactive | periodic re-optimisation | Re-solves at every breakdown or arrival, and at least every p̄ time units. Started operations are fixed, committed ones keep their machine order (the env cannot undo a commitment), known windows are blocked, nominal p is used. Warm-started from the previous plan; 2 s per solve. Mac CPU. |
+| CP-SAT reactive | periodic re-optimisation | Re-solves at every breakdown or arrival, and at least every p̄ time units. Started operations are fixed, committed ones keep their machine order (the env cannot undo a commitment), known windows are blocked, nominal p is used. Warm-started from the previous plan. **1 worker, `max_deterministic_time` = 2** per solve (no wall-clock limit), so runs repeat exactly. Mac CPU. |
 | CP-SAT hindsight | offline bound | The full scenario is known in advance: UB and a valid LB, 60 s. Mac CPU. |
 | **MLP-PPO** (RL, no GNN) | per-candidate MLP | Each candidate is scored by an MLP over [its own node features (which already include job and machine aggregates: features 4–14) ‖ fixed global statistics (mean and max of the present nodes' raw features, number of candidates, t/S)]. The critic is an MLP over the fixed global statistics. There is no message passing and no learned aggregation over the graph. It works at any size, so it is included in the generalisation experiments. Same PPO, same budget, same tuning grid. |
 | Imitation GNN (GNN, no RL) | behaviour cloning | The same GIN actor, trained on CP-SAT expert trajectories: 1000 static 10×10 instances, labels made on the Mac. The expert picks the candidate with the smallest CP-SAT start. Replaying an optimal start order through our insertion env reproduces the optimal makespan (proof sketch in the code; tested in M1). |
@@ -225,23 +225,22 @@ be loaded during tuning.
 per-instance makespans. All tables and figures are generated from saved CSVs, and failed runs are listed in
 `results/runs_status.csv`.
 
-**CP-SAT reproducibility.** Every solve uses the solver seed `cpsat.random_seed` and
-`cpsat.num_workers` search threads (`configs/base.yaml`); both are written to each CP-SAT row of the
-results CSV, and the OR-Tools version is pinned. This does **not** make CP-SAT deterministic:
-- with several threads, which thread finds a solution first depends on the OS scheduler. A proven
-  optimal *makespan* is the same every time, but the schedule that attains it can differ;
-- the re-planning baseline follows the start order of those schedules, so different optimal plans can
-  give different realised makespans under disruptions;
-- when a solve stops at its wall-clock limit instead of proving optimality, the solution and bound
-  also depend on the machine's speed and load.
+**CP-SAT reproducibility.** Settings are in `configs/base.yaml` (`cpsat`) and are written to every CP-SAT
+row (`time_limit`, `limit_kind`, `num_workers`, `cp_random_seed`); the OR-Tools version is pinned.
+- **Re-planning** uses 1 worker, a fixed seed and a limit in CP-SAT's deterministic time, so it returns the
+  same schedules on every run, including when the limit cuts a solve off (unit test).
+- **Offline / hindsight** keeps 8 workers and a wall-clock limit. A proven optimal makespan is the same every
+  time, but the schedule attaining it is not, so its **tardiness can differ between runs**. If a solve hits
+  the limit, its solution and bound also depend on the machine.
 
-Measured on the Mac (M1, 20 validation instances per size, severity medium, same seed and settings):
-- 8 threads, two runs: offline makespans were identical, but the re-planning makespan changed on 23 of 40
-  episodes (6×6 mean 1089.5, then 1054.0; 10×10 mean 1488.7, then 1486.2). Rules were identical.
-- 1 thread (`--workers 1`), two runs: re-planning was identical on all 40 episodes.
+Checked on the Mac (two full local runs: 20 validation instances of 6×6 and 10×10, severities none and
+medium, 1040 rows each): every column except wall time was identical for the rules and re-planning. Offline
+makespans and bounds were identical; offline tardiness differed on 42 of 80 rows. Deterministic results are
+for this OR-Tools version on one platform; another platform may give different ones.
 
-Reported CP-SAT numbers are therefore those of the saved CSVs; with 8 threads a rerun may differ. A single
-thread removes the thread-scheduling effect but not the time-limit effect, and it solves more slowly.
+Different optimal plans lead to different outcomes under disruptions, so re-planning results depend on this
+tie-breaking: at 10×10, medium, the 1-worker mean makespan was 1532.5, against 1488.7 and 1486.2 in two
+earlier 8-worker runs.
 
 ## 7. Compute plan (target ≈ 8 GPU-hours, discussion on 2026-12-20)
 
