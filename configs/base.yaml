@@ -1,0 +1,13 @@
+# Seeds and split sizes. Splits use independent SeedSequence streams (see src/jssp/instances.py).
+root_seed: 320230066
+train_size: [10, 10]
+smoke_size: [6, 6]
+splits:
+  val:  {count: 100, sizes: [[10, 10]], scenarios: 2}
+  test: {count: 100, sizes: [[10, 10]], scenarios: 3}
+  gen:
+    "6x6":   100
+    "15x15": 50
+    "20x15": 50
+    "20x20": 50
+    "30x20": 50

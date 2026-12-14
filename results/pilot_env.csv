@@ -1,0 +1,7 @@
+size,severity,batch,repeats,transitions,trans_per_s_mean,trans_per_s_std,scenario_ms_each,infeasible_schedules,machine,python,numpy
+6x6,none,64,5,11520,139212,2561,0.108,0,Darwin arm64,3.13.9,2.3.5
+6x6,medium,64,5,15360,26603,778,0.169,0,Darwin arm64,3.13.9,2.3.5
+6x6,high,64,5,15360,21162,674,0.175,0,Darwin arm64,3.13.9,2.3.5
+10x10,none,64,5,32000,84751,369,0.137,0,Darwin arm64,3.13.9,2.3.5
+10x10,medium,64,5,38400,18612,352,0.225,0,Darwin arm64,3.13.9,2.3.5
+10x10,high,64,5,41600,13718,716,0.264,0,Darwin arm64,3.13.9,2.3.5

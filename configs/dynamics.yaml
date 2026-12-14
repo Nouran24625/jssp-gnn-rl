@@ -1,0 +1,11 @@
+# mtbf_factor: mean up-time per machine = mtbf_factor * S   (S = initial makespan lower bound)
+# repair_factor: repair time ~ U[0.5, 1.5] * repair_factor * mean processing time
+# sigma: log-normal processing-time noise (mean preserving)
+# arrival_frac: ceil(arrival_frac * n) extra jobs, released in [0, 0.5 S]
+# Frozen before the main runs.
+due_factor: 1.5
+severities:
+  none:   {mtbf_factor: 0.0, repair_factor: 0.0, sigma: 0.0, arrival_frac: 0.0}
+  low:    {mtbf_factor: 2.0, repair_factor: 1.0, sigma: 0.1, arrival_frac: 0.1}
+  medium: {mtbf_factor: 1.0, repair_factor: 2.0, sigma: 0.2, arrival_frac: 0.2}
+  high:   {mtbf_factor: 0.5, repair_factor: 3.0, sigma: 0.3, arrival_frac: 0.3}
