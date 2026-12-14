@@ -225,6 +225,24 @@ be loaded during tuning.
 per-instance makespans. All tables and figures are generated from saved CSVs, and failed runs are listed in
 `results/runs_status.csv`.
 
+**CP-SAT reproducibility.** Every solve uses the solver seed `cpsat.random_seed` and
+`cpsat.num_workers` search threads (`configs/base.yaml`); both are written to each CP-SAT row of the
+results CSV, and the OR-Tools version is pinned. This does **not** make CP-SAT deterministic:
+- with several threads, which thread finds a solution first depends on the OS scheduler. A proven
+  optimal *makespan* is the same every time, but the schedule that attains it can differ;
+- the re-planning baseline follows the start order of those schedules, so different optimal plans can
+  give different realised makespans under disruptions;
+- when a solve stops at its wall-clock limit instead of proving optimality, the solution and bound
+  also depend on the machine's speed and load.
+
+Measured on the Mac (M1, 20 validation instances per size, severity medium, same seed and settings):
+- 8 threads, two runs: offline makespans were identical, but the re-planning makespan changed on 23 of 40
+  episodes (6×6 mean 1089.5, then 1054.0; 10×10 mean 1488.7, then 1486.2). Rules were identical.
+- 1 thread (`--workers 1`), two runs: re-planning was identical on all 40 episodes.
+
+Reported CP-SAT numbers are therefore those of the saved CSVs; with 8 threads a rerun may differ. A single
+thread removes the thread-scheduling effect but not the time-limit effect, and it solves more slowly.
+
 ## 7. Compute plan (target ≈ 8 GPU-hours, discussion on 2026-12-20)
 
 These are **estimates, not measurements.** `scripts/pilot_timing.py` measures:

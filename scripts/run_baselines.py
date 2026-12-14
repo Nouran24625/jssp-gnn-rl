@@ -31,17 +31,17 @@ METHODS = (*RULES, "cpsat_offline", "cpsat_reactive")
 
 
 def run_method(method, scenario, seed, cp, offline_limit):
-    """Return (start, end, extra columns)."""
+    """Return (start, end, extra columns). CP-SAT always uses the configured solver seed."""
     if method in RULES:
         env = run_rule(method, [scenario], seed)
         return (*env.schedule(0), {})
     if method == "cpsat_offline":
-        result = solve_offline(scenario, offline_limit, cp["workers"], seed)
+        result = solve_offline(scenario, offline_limit, cp["num_workers"], cp["random_seed"])
         if result.start is None:
             raise RuntimeError(f"CP-SAT found no solution: {result.status}")
         return result.start, result.end, {"cp_status": result.status, "cp_bound": result.bound}
     env, stats = run_reactive(
-        scenario, cp["reactive_time_limit"], workers=cp["workers"], seed=seed
+        scenario, cp["reactive_time_limit"], workers=cp["num_workers"], seed=cp["random_seed"]
     )
     extra = {"solves": stats.solves, "failed_solves": stats.failed_solves}
     return (*env.schedule(0), extra)
@@ -128,7 +128,7 @@ def main() -> None:
     severities, due_factor = load_severities(ROOT / "configs" / "dynamics.yaml")
     cp = dict(base["cpsat"])
     if args.workers:
-        cp["workers"] = args.workers
+        cp["num_workers"] = args.workers
 
     bks = {}
     if args.taillard:
@@ -149,7 +149,8 @@ def main() -> None:
                     "method": method, "seed": seed, "bks": bks.get(inst.name),
                     "time_limit": {"cpsat_offline": limit,
                                    "cpsat_reactive": cp["reactive_time_limit"]}.get(method),
-                    "workers": cp["workers"] if method.startswith("cpsat") else None,
+                    "num_workers": cp["num_workers"] if method.startswith("cpsat") else None,
+                    "cp_random_seed": cp["random_seed"] if method.startswith("cpsat") else None,
                 }
                 t0 = time.perf_counter()
                 try:
