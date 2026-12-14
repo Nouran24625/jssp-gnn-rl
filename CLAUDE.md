@@ -7,7 +7,7 @@ instance; a PPO policy picks the next operation to dispatch (action masking keep
 "Dynamic": machine breakdowns, processing-time noise and new job arrivals happen during the episode, and
 the policy re-reads the updated graph at every decision. Inspired by L2D (Zhang et al., NeurIPS 2020,
 "Learning to Dispatch for Job Shop Scheduling via Deep RL") — cite it; write our own implementation.
-The assignment brief is in docs/brief.txt.
+The assignment brief is kept locally at docs/brief.txt (git-ignored, not in the repository).
 
 ## Hard rules
 - Real project structure (src/ package + scripts + configs), NOT notebook-only. A thin Colab notebook
