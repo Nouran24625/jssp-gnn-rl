@@ -1,0 +1,22 @@
+{
+  "size": "10x10",
+  "count": 1000,
+  "expert_stream": 999,
+  "root_seed": 320230066,
+  "time_limit_s": 60,
+  "limit_kind": "wall_clock",
+  "num_workers": 8,
+  "cp_random_seed": 0,
+  "due_factor": 1.5,
+  "pairs": 100000,
+  "status_counts": {
+    "OPTIMAL": 1000
+  },
+  "replay_equals_cp_makespan": 1000,
+  "replay_better_than_cp": 0,
+  "generation_wall_s": 118.2,
+  "solve_wall_s": 99.9,
+  "ortools": "9.15.6755",
+  "python": "3.11.12",
+  "machine": "Darwin arm64"
+}

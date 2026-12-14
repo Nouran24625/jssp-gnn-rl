@@ -13,3 +13,7 @@ docs/GNN_RL_Undergraduate_Project_Assignment.docx
 
 # Model checkpoints (binary; on Colab they live on Drive)
 *.pt
+
+# Expert pairs (large; regenerate with scripts/gen_expert_data.py). The .csv/.json summaries are kept.
+results/expert/*.npz
+results/expert/.*

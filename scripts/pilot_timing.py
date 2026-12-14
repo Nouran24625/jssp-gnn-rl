@@ -48,7 +48,7 @@ def ppo_pilot(args) -> list[dict]:
     import torch
     import yaml
 
-    from jssp.models.gnn import build_model, count_parameters
+    from jssp.models import build_model, count_parameters
     from jssp.rl.ppo import PPOConfig, collect, update
 
     cfg = yaml.safe_load((ROOT / "configs" / "gnn_ppo.yaml").read_text())

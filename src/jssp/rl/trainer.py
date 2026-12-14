@@ -24,8 +24,8 @@ import yaml
 from ..dynamics import load_severities, sample_scenario, static_scenario
 from ..evaluate import schedule_metrics
 from ..heuristics import run_rule
-from ..instances import TrainSampler, assert_disjoint, make_split
-from ..models.gnn import build_model, count_parameters
+from ..instances import TrainSampler, held_out_instances, make_split
+from ..models import build_model, count_parameters
 from ..utils import ROOT, pick_device
 from .ppo import PPOConfig, collect, lr_lambda, run_policy, update
 
@@ -39,19 +39,6 @@ def load_configs() -> tuple[dict, dict, float]:
 def size_of(cfg: dict) -> tuple[int, int]:
     n, m = cfg["size"]
     return int(n), int(m)
-
-
-def held_out_instances(base: dict, n: int, m: int, val_count: int) -> list:
-    """Every evaluation instance of this size (checked pairwise disjoint); training rejects them."""
-    key, root = f"{n}x{m}", base["root_seed"]
-    splits = {
-        "val": make_split("val", n, m, max(val_count, base["splits"]["val"]["count"]), root),
-        "test": make_split("test", n, m, base["splits"]["test"]["count"], root),
-    }
-    if key in base["splits"]["gen"]:
-        splits["gen"] = make_split("gen", n, m, base["splits"]["gen"][key], root)
-    assert_disjoint(splits)
-    return [inst for insts in splits.values() for inst in insts]
 
 
 def validation_scenarios(cfg: dict, base: dict, severities: dict, due_factor: float) -> dict:

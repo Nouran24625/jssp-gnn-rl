@@ -1,0 +1,25 @@
+# Imitation GNN smoke test on 6x6 (PLAN.md M2/M3): 200 expert trajectories from
+# `scripts/gen_expert_data.py --size 6x6 --count 200 --time-limit 10`; validation as configs/smoke_6x6.yaml.
+name: smoke_imitation_6x6
+method: imitation
+size: [6, 6]
+device: auto
+model: {type: gnn, conv: gin, layers: 2, hidden: 64, heads: 4}
+data:
+  path: null                  # default <results>/expert/expert_6x6.npz
+  instances: 200
+imitation:
+  lr: 1.0e-3
+  weight_decay: 0.0
+  label_smoothing: 0.0
+  batch_size: 256
+  epochs: 10
+  max_wall_s: null
+  max_grad_norm: 0.5
+val:
+  count: 20
+  scenarios: 1
+  severities: [none, medium]
+  select: none
+  every: 1
+  reference_csv: results/baselines_local.csv

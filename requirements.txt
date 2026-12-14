@@ -11,5 +11,4 @@ PyYAML
 pytest
 
 # Installed on top of Colab, so pinned.
-torch-geometric==2.8.1
 ortools==9.15.6755

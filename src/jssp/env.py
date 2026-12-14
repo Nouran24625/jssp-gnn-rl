@@ -315,6 +315,7 @@ class VecEnv:
             "jpred": np.where(present & (self.jpred < N), self.jpred, -1),
             "mpred": np.where(self.mpred < N, self.mpred, -1),
             "t": self.t.copy(),
+            "time": (self.t / self.scale).astype(np.float32),  # t / S, a global feature (MLP-PPO)
         }
 
     def candidate_starts(self) -> np.ndarray:

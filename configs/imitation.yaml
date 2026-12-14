@@ -1,0 +1,28 @@
+# Imitation GNN (no RL; PLAN.md section 5): the GNN-PPO actor (same model block as configs/gnn_ppo.yaml)
+# trained by behaviour cloning on CP-SAT expert pairs: 1000 static 10x10 training instances,
+# made on the Mac with `scripts/gen_expert_data.py --size 10x10 --count 1000`.
+# Selection and validation as GNN-PPO (greedy val makespan at severity medium).
+# max_wall_s is PROVISIONAL: set to GNN-PPO's training wall time at T_main once that is frozen.
+name: imitation
+method: imitation
+size: [10, 10]
+device: auto
+model: {type: gnn, conv: gin, layers: 2, hidden: 64, heads: 4}
+data:
+  path: null                  # default <results>/expert/expert_10x10.npz
+  instances: 1000
+imitation:
+  lr: 3.0e-4
+  weight_decay: 0.0
+  label_smoothing: 0.0
+  batch_size: 256
+  epochs: 50
+  max_wall_s: null
+  max_grad_norm: 0.5
+val:
+  count: 100
+  scenarios: 2
+  severities: [none, medium]
+  select: medium
+  every: 1                    # epochs
+  reference_csv: null

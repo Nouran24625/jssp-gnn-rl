@@ -4,7 +4,9 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from jssp.cpsat import plan_action, replan, run_reactive, solve_offline
+pytest.importorskip("ortools")
+
+from jssp.cpsat import plan_action, replan, run_reactive, solve_offline  # noqa: E402
 from jssp.dynamics import sample_scenario
 from jssp.env import VecEnv
 from jssp.evaluate import schedule_metrics

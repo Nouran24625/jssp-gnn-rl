@@ -1,0 +1,10 @@
+{
+  "method": "imitation",
+  "expert_data": "expert_6x6.npz",
+  "pairs": 7200,
+  "iteration": 10,
+  "samples": 72000,
+  "wall_s": 4.870723164989613,
+  "best": 534.25,
+  "best_iteration": 10
+}

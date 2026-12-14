@@ -6,7 +6,7 @@ severity: none
 batch: 64
 budget_transitions: 600000
 device: auto
-model: {conv: gin, layers: 2, hidden: 64, heads: 4}
+model: {type: gnn, conv: gin, layers: 2, hidden: 64, heads: 4}
 ppo:
   lr: 1.0e-3
   lr_schedule: constant

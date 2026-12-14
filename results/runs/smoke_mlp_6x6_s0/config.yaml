@@ -1,0 +1,32 @@
+name: smoke_mlp_6x6
+size:
+- 6
+- 6
+severity: none
+batch: 64
+budget_transitions: 600000
+device: auto
+model:
+  type: mlp
+  hidden: 64
+ppo:
+  lr: 0.001
+  lr_schedule: constant
+  clip: 0.2
+  epochs: 4
+  minibatch_size: 1024
+  ent_coef: 0.01
+  vf_coef: 0.5
+  gamma: 1.0
+  gae_lambda: 0.95
+  max_grad_norm: 0.5
+val:
+  count: 20
+  scenarios: 1
+  severities:
+  - none
+  - medium
+  select: none
+  every: 10
+  reference_csv: results/baselines_local.csv
+seed: 0

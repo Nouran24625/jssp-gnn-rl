@@ -81,6 +81,20 @@ def assert_disjoint(splits: dict[str, list[Instance]]) -> None:
                 raise AssertionError(f"instance {inst.name} is in both '{other}' and '{split}'")
 
 
+def held_out_instances(base: dict, n: int, m: int, val_count: int) -> list[Instance]:
+    """Every evaluation instance of size n x m (checked pairwise disjoint); training rejects them.
+    `base` is configs/base.yaml."""
+    key, root = f"{n}x{m}", base["root_seed"]
+    splits = {
+        "val": make_split("val", n, m, max(val_count, base["splits"]["val"]["count"]), root),
+        "test": make_split("test", n, m, base["splits"]["test"]["count"], root),
+    }
+    if key in base["splits"]["gen"]:
+        splits["gen"] = make_split("gen", n, m, base["splits"]["gen"][key], root)
+    assert_disjoint(splits)
+    return [inst for insts in splits.values() for inst in insts]
+
+
 class TrainSampler:
     """Endless training instances that never coincide with a held-out instance."""
 

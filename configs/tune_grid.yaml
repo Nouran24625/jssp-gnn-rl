@@ -1,0 +1,26 @@
+# Hyperparameter grids for tuning (PLAN.md section 6): validation split only, 1 seed, budget T_tune.
+# Every learned method gets a grid of the SAME size (3 x 2 x 3 = 18 configurations), so the tuning
+# effort is comparable. Keys are config paths (as for scripts/train.py --set); the grid is the full
+# Cartesian product. Selection: mean greedy validation makespan at severity medium.
+size_per_method: 18
+methods:
+  gnn_ppo:
+    config: configs/gnn_ppo.yaml
+    grid:
+      ppo.lr: [1.0e-4, 3.0e-4, 1.0e-3]
+      ppo.gae_lambda: [0.95, 1.0]
+      ppo.ent_coef: [0.01, 0.05, 0.1]
+  mlp_ppo:
+    config: configs/mlp_ppo.yaml
+    grid:
+      ppo.lr: [1.0e-4, 3.0e-4, 1.0e-3]
+      ppo.gae_lambda: [0.95, 1.0]
+      ppo.ent_coef: [0.01, 0.05, 0.1]
+  imitation:
+    config: configs/imitation.yaml
+    # No lambda or entropy in behaviour cloning: the counterparts with the same number of values are
+    # weight decay (2) and label smoothing over the candidates (3, the analogue of an entropy bonus).
+    grid:
+      imitation.lr: [1.0e-4, 3.0e-4, 1.0e-3]
+      imitation.weight_decay: [0.0, 1.0e-4]
+      imitation.label_smoothing: [0.0, 0.05, 0.1]

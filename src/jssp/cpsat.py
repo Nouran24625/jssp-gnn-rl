@@ -24,6 +24,7 @@ from ortools.sat.python import cp_model
 
 from .dynamics import Scenario
 from .env import INF, VecEnv
+from .expert import plan_action  # noqa: F401  (re-exported)
 
 
 @dataclass(frozen=True)
@@ -98,12 +99,6 @@ def solve_offline(
         name,
         solver.wall_time,
     )
-
-
-def plan_action(plan: np.ndarray, env: VecEnv, mask: np.ndarray, b: int = 0) -> int:
-    """The candidate of episode b with the earliest planned start (ties: lowest job id)."""
-    nodes = np.flatnonzero(mask[b])
-    return int(nodes[np.argmin(plan.ravel()[nodes])])
 
 
 def replan(

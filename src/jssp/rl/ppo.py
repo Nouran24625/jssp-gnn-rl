@@ -20,7 +20,7 @@ from torch import nn
 from ..dynamics import Scenario
 from ..env import VecEnv
 
-OBS_KEYS = ("x", "present", "mask", "jpred", "mpred")
+OBS_KEYS = ("x", "present", "mask", "jpred", "mpred", "time")
 
 
 @dataclass

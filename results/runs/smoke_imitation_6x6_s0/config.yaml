@@ -1,0 +1,33 @@
+name: smoke_imitation_6x6
+method: imitation
+size:
+- 6
+- 6
+device: auto
+model:
+  type: gnn
+  conv: gin
+  layers: 2
+  hidden: 64
+  heads: 4
+data:
+  path: null
+  instances: 200
+imitation:
+  lr: 0.001
+  weight_decay: 0.0
+  label_smoothing: 0.0
+  batch_size: 256
+  epochs: 10
+  max_wall_s: null
+  max_grad_norm: 0.5
+val:
+  count: 20
+  scenarios: 1
+  severities:
+  - none
+  - medium
+  select: none
+  every: 1
+  reference_csv: results/baselines_local.csv
+seed: 0

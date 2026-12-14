@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from jssp.dynamics import load_severities, sample_scenario, static_scenario  # noqa: E402
 from jssp.evaluate import schedule_metrics  # noqa: E402
 from jssp.instances import load_taillard, make_split  # noqa: E402
-from jssp.models.gnn import build_model  # noqa: E402
+from jssp.models import build_model  # noqa: E402
 from jssp.rl.ppo import run_policy  # noqa: E402
 from jssp.utils import pick_device  # noqa: E402
 

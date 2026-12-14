@@ -1,0 +1,33 @@
+shard 0: instances 0-99, 100 optimal, solve 9 s
+shard 1: instances 100-199, 100 optimal, solve 10 s
+shard 2: instances 200-299, 100 optimal, solve 9 s
+shard 3: instances 300-399, 100 optimal, solve 9 s
+shard 4: instances 400-499, 100 optimal, solve 10 s
+shard 5: instances 500-599, 100 optimal, solve 10 s
+shard 6: instances 600-699, 100 optimal, solve 9 s
+shard 7: instances 700-799, 100 optimal, solve 11 s
+shard 8: instances 800-899, 100 optimal, solve 10 s
+shard 9: instances 900-999, 100 optimal, solve 11 s
+{
+  "size": "10x10",
+  "count": 1000,
+  "expert_stream": 999,
+  "root_seed": 320230066,
+  "time_limit_s": 60,
+  "limit_kind": "wall_clock",
+  "num_workers": 8,
+  "cp_random_seed": 0,
+  "due_factor": 1.5,
+  "pairs": 100000,
+  "status_counts": {
+    "OPTIMAL": 1000
+  },
+  "replay_equals_cp_makespan": 1000,
+  "replay_better_than_cp": 0,
+  "generation_wall_s": 118.2,
+  "solve_wall_s": 99.9,
+  "ortools": "9.15.6755",
+  "python": "3.11.12",
+  "machine": "Darwin arm64"
+}
+wrote /Users/noura/Projects/jssp-gnn-rl/results/expert/expert_10x10.npz / .csv / .json

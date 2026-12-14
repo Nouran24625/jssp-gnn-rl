@@ -7,7 +7,7 @@ batch: 64                     # B parallel episodes per PPO iteration
 budget_transitions: 6400000   # T_main (provisional)
 snapshot_budgets: [3200000]   # T_abl = T_main / 2: best-val checkpoint kept for the ablations
 device: auto                  # auto | cuda | mps | cpu
-model: {conv: gin, layers: 2, hidden: 64, heads: 4}
+model: {type: gnn, conv: gin, layers: 2, hidden: 64, heads: 4}
 ppo:
   lr: 3.0e-4
   lr_schedule: constant       # PLAN: constant, so a run's T_abl snapshot equals a shorter run

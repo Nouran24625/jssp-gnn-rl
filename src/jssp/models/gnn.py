@@ -132,13 +132,3 @@ class GraphActorCritic(nn.Module):
         logits = logits.masked_fill(~obs["mask"], MASKED_LOGIT)
         return logits, self.critic(h_graph).squeeze(-1)
 
-
-def build_model(cfg: dict) -> GraphActorCritic:
-    return GraphActorCritic(
-        layers=cfg.get("layers", 2), hidden=cfg.get("hidden", 64), conv=cfg.get("conv", "gin"),
-        heads=cfg.get("heads", 4),
-    )
-
-
-def count_parameters(model: nn.Module) -> int:
-    return sum(p.numel() for p in model.parameters() if p.requires_grad)

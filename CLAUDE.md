@@ -14,7 +14,7 @@ The assignment brief is kept locally at docs/brief.txt (git-ignored, not in the 
   colab/run_all.ipynb clones the repo, installs, and calls the scripts. Target: Google Colab T4
   (not Jupyter). Checkpoints/results are saved to Google Drive when on Colab and resumed if present.
 - Every training run <= ~40 min on a T4. Vectorise the environment (batch of instances per step, NumPy).
-- Python 3.11+, PyTorch, torch_geometric (pure-pip install), ortools, numpy, pandas, matplotlib, pyyaml,
+- Python 3.11+, PyTorch (message passing in plain PyTorch; torch_geometric dropped in M3), ortools, numpy, pandas, matplotlib, pyyaml,
   pytest. Pin versions in requirements.txt.
 - Fixed seeds; >=5 seeds for every RL/learned method; report mean ± std (and 95% CI where useful).
 - Same computational budget (env steps / wall time) and comparable tuning effort for all learned baselines;

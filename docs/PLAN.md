@@ -19,7 +19,7 @@ so every method faces exactly the same disruptions and an offline CP-SAT hindsig
 - Compute cut to **about 8 GPU-hours**. Training is on **10×10 only**; 6×6 is used for smoke tests and as a
   smaller-size generalisation test.
 - The main comparison keeps 5 seeds. Ablations use 3 seeds at a smaller budget, and the report says so.
-  Tuning uses 3 configurations per learned method.
+  Tuning uses 3 configurations per learned method (revised in M3: 18 per method, see section 6).
 - All CP-SAT work runs on the Mac CPU in parallel with training. `pilot_timing` compares training speed on
   the Mac (CPU and MPS) with the T4, and the code runs on either.
 - MLP-PPO now scores each candidate operation with an MLP, so it works at any instance size and takes part
@@ -159,7 +159,7 @@ differs. Every produced schedule goes through the independent validator.
 | CP-SAT reactive | periodic re-optimisation | Re-solves at every breakdown or arrival, and at least every p̄ time units. Started operations are fixed, committed ones keep their machine order (the env cannot undo a commitment), known windows are blocked, nominal p is used. Warm-started from the previous plan. Objective, lexicographic: makespan, then **sum of job completion times** (tie-break). **1 worker, `max_deterministic_time` = 2** per re-solve, shared by the two stages (no wall-clock limit), so runs repeat exactly. Mac CPU. |
 | CP-SAT hindsight | offline bound | The full scenario is known in advance: UB and a valid LB, 60 s. Mac CPU. |
 | **MLP-PPO** (RL, no GNN) | per-candidate MLP | Each candidate is scored by an MLP over [its own node features (which already include job and machine aggregates: features 4–14) ‖ fixed global statistics (mean and max of the present nodes' raw features, number of candidates, t/S)]. The critic is an MLP over the fixed global statistics. There is no message passing and no learned aggregation over the graph. It works at any size, so it is included in the generalisation experiments. Same PPO, same budget, same tuning grid. |
-| Imitation GNN (GNN, no RL) | behaviour cloning | The same GIN actor, trained on CP-SAT expert trajectories: 1000 static 10×10 instances, labels made on the Mac. The expert picks the candidate with the smallest CP-SAT start. Replaying an optimal start order through our insertion env reproduces the optimal makespan (proof sketch in the code; tested in M1). |
+| Imitation GNN (GNN, no RL) | behaviour cloning | The same GIN actor, trained on CP-SAT expert trajectories: 1000 static 10×10 instances, labels made on the Mac (`scripts/gen_expert_data.py`, OR-Tools in `.venv`; all 1000 solved to optimality, 118 s in total, see `results/expert/expert_10x10.json`). The instances come from the training stream with run seed 999, which no RL run uses, and val/test/gen instances are rejected. The expert picks the candidate with the smallest CP-SAT start. Replaying an optimal start order through our insertion env reproduces the optimal makespan (proof sketch in the code; tested in M1, and checked on all 1000 expert instances). Loss: cross-entropy over the candidates, with optional label smoothing over the candidates only. |
 | **GNN-PPO (proposed)** | GNN + RL | GIN encoder (K = 2, hidden 64, separate weights for conjunctive and disjunctive edges). The actor is an MLP on [h_o ‖ h_G] giving masked logits; the critic is an MLP on h_G. Greedy at test time. |
 
 **Ablations** (10×10, **3 seeds, ablation budget**; the proposed model's hyperparameters with no extra
@@ -191,9 +191,12 @@ automatically. `device: auto | cuda | mps | cpu`; the device and wall time are l
 Imitation gets the same wall-clock cap as GNN-PPO at the matching budget. T_main is fixed after the pilot so
 that one GNN-PPO run takes about 20 min on the slower of the two devices.
 
-**Tuning** (validation only, 1 seed, T_tune). Each learned method gets **3 configurations**:
-- PPO methods: lr ∈ {1e-4, 3e-4, 1e-3}, with entropy coefficient 0.01 and GAE λ 0.95.
-- Imitation: lr ∈ {1e-4, 3e-4, 1e-3}.
+**Tuning** (validation only, 1 seed, T_tune; `configs/tune_grid.yaml`). Each learned method gets a full
+grid of the **same size, 3 × 2 × 3 = 18 configurations** (revised in M3; previously 3):
+- PPO methods (GNN-PPO, MLP-PPO): lr ∈ {1e-4, 3e-4, 1e-3} × GAE λ ∈ {0.95, 1.0} × entropy coefficient
+  ∈ {0.01, 0.05, 0.1}.
+- Imitation: lr ∈ {1e-4, 3e-4, 1e-3} × weight decay ∈ {0, 1e-4} × label smoothing ∈ {0, 0.05, 0.1}
+  (it has no λ or entropy bonus; these are the counterparts with the same number of values).
 
 The selection metric is mean validation makespan at severity `medium`. A split guard means test sets cannot
 be loaded during tuning.
@@ -256,16 +259,16 @@ T_main is then set and frozen in `configs/` before any main run.
 | block | runs | est. minutes each | GPU-h |
 |---|---|---|---|
 | Pilot timing | 1 | 10 | 0.2 |
-| Tuning: 3 methods × 3 configs, T_tune | 9 | ~7 | 1.0 |
+| Tuning: 3 methods × 18 configs, T_tune (was 3 × 3 = 9 runs, 1.0 GPU-h) | 54 | ~7 | 6.3 |
 | Main: GNN-PPO × 5 seeds, T_main | 5 | ~20 | 1.7 |
 | Main: MLP-PPO × 5 seeds, T_main | 5 | ~15 | 1.3 |
 | Main: Imitation GNN × 5 seeds | 5 | ~8 | 0.7 |
 | Ablations: k0, GAT, sparse reward, static-trained, × 3 seeds, T_abl | 12 | ~10 | 2.0 |
 | Evaluation of learned models (all test sets) | — | — | ~0.5 |
-| **Total** | **37** | | **≈ 7.4** |
+| **Total** | **82** | | **≈ 12.7** (over the 8 GPU-h target since the M3 grid change: to be resolved before tuning) |
 
 **On the Mac (CPU, in parallel):**
-- CP-SAT expert labels: 1000 × 10×10 instances, about 1 h.
+- CP-SAT expert labels: 1000 × 10×10 instances, estimated about 1 h; measured 118 s (done 12-14).
 - CP-SAT static bounds on the test and generalisation sets, plus Taillard at 300 s each: about 8 h, which can
   run overnight.
 - Reactive and hindsight CP-SAT on the dynamic tests: about 3 h.
@@ -323,6 +326,16 @@ The validator runs on **every** evaluated schedule; a failure is counted and log
   direction* (job pred, job succ, machine pred, machine succ); (c) `lr_schedule` supports `linear`, but
   the configs keep `constant`, as planned.
 - **M3, 12-16:** imitation, then tuning.
+  *Status 12-14:* MLP-PPO (`models/mlp.py`, `configs/mlp_ppo.yaml`; the observation now also carries
+  t/S as `time`) and the imitation GNN (`expert.py`, `imitation.py`, `scripts/gen_expert_data.py`,
+  `configs/imitation.yaml`; `scripts/train.py` runs either) are done. Expert data: 1000 × 10×10 and
+  200 × 6×6 (smoke), all optimal (`results/expert/*.json`). Smoke tests on 6×6, Mac CPU:
+  `results/runs/smoke_mlp_6x6_s0/` (600k transitions, same settings as the GNN-PPO smoke test) and
+  `results/runs/smoke_imitation_6x6_s0/` (10 epochs), evaluated in
+  `results/eval_smoke_mlp_imitation_6x6.csv`. These are pipeline checks at tiny budgets, not results.
+  `configs/tune_grid.yaml` has 18 configurations per method; torch_geometric is out of requirements.txt.
+  Still to do: `scripts/tune.py`, the T4 pilot, freezing T_main and the imitation wall-clock cap, and
+  bringing the compute plan back to about 8 GPU-hours after the grid change (section 7).
 - **M4, 12-16/18:** main runs and ablations (Colab plus the Mac).
 - **M5, 12-18/19:** evaluation, tables, figures, README, the Word report and the slides.
 
@@ -330,10 +343,10 @@ The validator runs on **every** evaluated schedule; a failure is counted and log
 
 ```
 README.md  requirements.txt  pyproject.toml
-configs/   base.yaml dynamics.yaml gnn_ppo.yaml mlp_ppo.yaml imitation.yaml
+configs/   base.yaml dynamics.yaml gnn_ppo.yaml mlp_ppo.yaml imitation.yaml smoke_{,mlp_,imitation_}6x6.yaml
            ablation_{k0,gat,sparse,static}.yaml tune_grid.yaml
 src/jssp/  __init__.py instances.py dynamics.py env.py validator.py heuristics.py cpsat.py
-           models/{gnn.py,mlp.py} rl/ppo.py imitation.py evaluate.py plots.py utils.py
+           models/{gnn.py,mlp.py} rl/{ppo.py,trainer.py} expert.py imitation.py evaluate.py plots.py utils.py
 scripts/   download_taillard.py make_splits.py gen_expert_data.py pilot_timing.py tune.py train.py
            run_baselines.py evaluate.py run_all_experiments.py make_tables.py make_figures.py
 tests/     test_instances.py test_dynamics.py test_env.py test_masking.py test_validator.py

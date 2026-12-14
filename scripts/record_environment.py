@@ -39,7 +39,7 @@ def torch_lines() -> list[str]:
 
 def report() -> str:
     versions = []
-    for name in ("numpy", "torch-geometric", "ortools"):
+    for name in ("numpy", "ortools"):
         try:
             versions.append(f"{name}: {metadata.version(name)}")
         except metadata.PackageNotFoundError:
