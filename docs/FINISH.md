@@ -9,8 +9,17 @@ cd ~/Projects/jssp-gnn-rl
 - **Trained and complete (in `results/runs/`):** `gnn_ppo` s0–s4 (Colab T4, 4M), `mlp_ppo` s0–s4 (Mac CPU, 4M),
   `imitation` s0–s4 (Mac CPU, wall-time cap = mean GNN-PPO wall time), `abl_static` s0–s2 (Colab T4, 2M),
   `abl_k0` s0–s2 (Mac CPU, 2M).
-- **Still training on Colab (Drive):** `abl_gat` and `abl_sparse` (3 seeds each, 2M). `abl_gat` s0 and s1 were
-  partial at the last download.
+- **Colab GPU quota ended on 2026-12-15 (Colab is no longer used).** `abl_gat` s0 and s1 had reached iteration
+  140 of 261 (1,075,200 of 2M transitions, partial: no `done.json`); `abl_sparse` never started. The Colab
+  checkpoints of `abl_gat_s0`/`s1` (from `~/Downloads/results-3`) were copied into `results/runs/` so they
+  resume on the Mac. Those two runs therefore trained their first ~50% on the T4 (`device` column of
+  `train_log.csv`: cuda) and the rest on the Mac CPU; `done.json` says `cpu`. Say this in the report.
+- **Running on the Mac from the night of 2026-12-15 (CPU, 6 processes, 1 thread each):** `abl_gat` s0 s1 (resumed)
+  s2 and `abl_sparse` s0 s1 s2. Started by `results/logs/mac_ablations.sh` under `nohup caffeinate -i`
+  (PID in `results/logs/mac_ablations.pid`, log `results/logs/mac_ablations.log`, per-run logs
+  `results/logs/abl_*.log`). Measured speed at the start: about 100 s per iteration per run with 6 runs at once
+  (the Mac was at load ~9 on 8 cores), 261 iterations per run: the fresh runs need roughly 6–8 hours, the
+  resumed ones about half that. Same budget (2M) and the same `best.yaml` as everything else.
 - **Baselines (rules, CP-SAT) are done**: they are cached in `results/raw/`. Tuning is done (`results/tuning/`).
 - `results_backup_2026-12-15/` is the copy of `results/` from before the Colab merge. Delete it at the very end.
 - Learned-method evaluation (E1–E5, E3b) has **not** been run on the real checkpoints. The CSVs now in
@@ -43,35 +52,45 @@ OMP_NUM_THREADS=1 /opt/anaconda3/bin/python scripts/train_all.py --only imitatio
 Training is finished for every other method; the same command pattern resumes any run that has no `done.json`
 (`--only mlp_ppo`, `--only gnn_ppo` and so on, on a T4 for GNN-PPO).
 
-## 2. Download the Colab GAT / sparse runs and merge them
-1. In Colab, let the phase-3 cell finish (or stop it). Runs resume if you start it again; see `colab/run_all.ipynb`.
-   Ablation cell (only the two still missing; `abl_k0` was trained on the Mac and `abl_static` is done):
-   `!python scripts/train_parallel.py --group ablations --only abl_gat abl_sparse --procs 2 --device cuda`.
-2. In Google Drive, download the folder `MyDrive/jssp-gnn-rl/results` (right-click, Download). You get a zip.
-3. Look at what would happen, then do it (the helper never touches anything except `abl_gat_s*` and `abl_sparse_s*`):
+## 2. Check the GAT / sparse ablations (running on the Mac) and finish them
 ```bash
-/opt/anaconda3/bin/python scripts/merge_colab_runs.py ~/Downloads/results-3.zip --dry-run
-/opt/anaconda3/bin/python scripts/merge_colab_runs.py ~/Downloads/results-3.zip
+tail -n 3 results/logs/mac_ablations.log
+ls results/runs/abl_gat_s*/done.json results/runs/abl_sparse_s*/done.json
+/opt/anaconda3/bin/python scripts/progress.py
+ps -p $(cat results/logs/mac_ablations.pid)
 ```
-   (use the real zip or unzipped-folder path; both work). What it does:
-   - copies `results/` to `results_new_<stamp>/`, adds only **finished** runs (with `done.json`) of the
-     right budget (2M), then renames `results/` to `results_backup_<stamp>/` and the new folder to `results/`;
-   - lists unfinished runs as SKIPPED, and stops without changing anything if a run already in `results/` differs
-     from the Drive copy or has the wrong budget.
-   It is safe to run again after a later download: runs that are already in are reported as identical.
-4. Check: `ls results/runs | grep -E "abl_(gat|sparse)"` and `cat results/colab_merge.json`.
-   Colab logs of the added runs are in `results/logs/colab_*.log`.
-5. When the merge is fine, delete the extra backups: `rm -rf results_backup_<stamp>` (keep
-   `results_backup_2026-12-15` until the end).
+Expect 6 `done.json` files (`abl_gat` s0–s2, `abl_sparse` s0–s2) and `ablations script exit 0` in the log.
+Progress per run (iteration of 261): `tail -qn 1 results/runs/abl_*/train_log.csv | cut -d, -f1-3`.
 
-Rules (same as 2026-12-15): GNN-PPO, `abl_static`, `abl_gat`, `abl_sparse` are from Colab; MLP-PPO, imitation,
-`abl_k0`, tuning and baselines are from the Mac. Ignore any duplicate Colab `mlp_ppo` run so all MLP seeds share one device.
+**If the Mac was restarted or the process died, or some runs are unfinished:** the runs resume from `last.pt`
+(written at every validation), so just start the same thing again; finished runs are skipped:
+```bash
+nohup caffeinate -i results/logs/mac_ablations.sh > /dev/null 2>&1 &
+echo $! > results/logs/mac_ablations.pid
+```
+Make sure it is not already running first (`ps aux | grep train_parallel | grep -v grep`). To stop: `kill $(cat
+results/logs/mac_ablations.pid)` and `pkill -f "scripts/train_all.py"`. With fewer than 6 runs left, edit
+`--procs` in `mac_ablations.sh` to the number left (at most 6); with the Mac otherwise idle each run is faster.
+
+**Deadline (Thursday 2026-12-17):** if some ablation runs are still unfinished when you must start the
+evaluation, do not wait and do not estimate. Evaluate what is finished (step 3 skips unfinished runs and lists
+them as missing) and follow step 7. Never evaluate the E5 timing while the ablations are still training
+(they share the CPU): stop them first (`kill` above), run E5, and restart them if time allows.
+
+(Optional, not needed any more: more Colab time can still add finished runs. Download the Drive results folder
+and run `/opt/anaconda3/bin/python scripts/merge_colab_runs.py <zip or folder> --dry-run`, then without
+`--dry-run`. It adds only finished `abl_gat_s*`/`abl_sparse_s*` runs that are not in `results/` yet, builds the
+merged folder separately and keeps `results_backup_<stamp>/`. Do not use it for a run that is already
+running on the Mac: it would report a conflict.)
+
+Rules (same as 2026-12-15): GNN-PPO, `abl_static` are from Colab; MLP-PPO, imitation, `abl_k0`, `abl_gat`
+(second half), `abl_sparse`, tuning and baselines are from the Mac. Duplicate Colab `mlp_ppo` runs are ignored.
 
 ## 3. Full evaluation of the learned methods on the Mac
 Nothing is trained here; it evaluates the saved checkpoints on the validated schedules (every schedule goes
 through the independent validator). It is **resumable**: one CSV per (set, severity, method, seed) in
-`results/raw/`, so just start it again after an interruption. Run it after the merge in step 2, or twice
-(a second run only computes what is new, e.g. the GAT/sparse seeds that arrive later).
+`results/raw/`, so just start it again after an interruption. Run it after the ablations in step 2 are done, or twice
+(a second run only computes what is new, e.g. ablation seeds that finish later).
 Do not run anything else heavy at the same time: E5 measures wall time.
 ```bash
 nohup caffeinate -i /opt/anaconda3/bin/python -u scripts/run_all_experiments.py --only learned --device cpu \
@@ -131,12 +150,14 @@ A rebuild overwrites the .docx and .pptx: put text edits in `report/build_report
 
 ## 7. If a GAT / sparse seed is missing
 Do **not** estimate or copy a seed. Report what exists, honestly:
-1. Merge whatever is finished (step 2) and run step 3 again; unfinished seeds are skipped and listed as
+1. Run step 3 with whatever is finished (step 2 checks); unfinished seeds are skipped and listed as
    missing in `runs_status.csv` and `RESULTS.md`.
 2. A method with fewer than 3 ablation seeds is reported with its real n (e.g. "n = 2") in the report text and
    in the E4 table caption; std over 2 seeds is weak and 1 seed has no std at all — say so. The Wilcoxon test
    for it is on the paired seeds that exist (and has little power); say that too.
 3. Write one sentence in the report's limitations section naming the missing runs and why (Colab quota),
    and keep `results/colab_merge.json` and `results/logs/colab_*.log` as the record.
-4. If you do get more Colab time later: run the ablation cell with `--only abl_gat abl_sparse`, download again,
-   `merge_colab_runs.py`, then step 3 (it only evaluates the new runs), then steps 4–5.
+   A resumed `abl_gat` run that is unfinished is not usable: its half-trained checkpoint must not be evaluated
+   as if it were a 2M run. Report it as missing.
+4. If the runs finish after you have already built the report: run step 3 again (it evaluates only the new runs),
+   then steps 4–5.
