@@ -19,7 +19,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
-from common import (NAMES, PENDING, REFERENCES, REPO_URL, ROOT, RUN_COMMANDS, TO_FILL, Results,
+from common import (NAMES, PENDING, REFERENCES, REPO_URL, ROOT, RUN_COMMANDS, STATEMENT, TO_FILL,
+                    Results,
                     architecture_figure, cite, disjunctive_graph_figure, load_yaml)
 from jssp.utils import results_root
 
@@ -488,19 +489,7 @@ def references_and_appendices(r: Report, res: Results) -> None:
            "is generated from CSV files. colab/run_all.ipynb runs the same commands on Google Colab:")
     r.code("\n".join(RUN_COMMANDS))
     r.heading("Appendix C. Reused code, libraries and AI-assisted contributions", 2)
-    r.text(
-        f"Method. The formulation (GIN on the disjunctive graph, PPO, choice of the next operation of "
-        f"a job) follows L2D {cite('Zhang2020')}. The implementation was written for this project; "
-        "no code was copied from the L2D repository or other scheduling projects, and no pretrained "
-        "model is used.",
-        "Libraries. PyTorch, NumPy, pandas, SciPy, matplotlib, PyYAML, OR-Tools (CP-SAT), pytest, "
-        "python-docx and python-pptx.",
-        "Data. Taillard instances and bounds from thomasWeise/jsspInstancesAndResults (GPL-3.0), "
-        "downloaded at run time.",
-        "AI assistance. Claude Code (Anthropic) was used to help plan the design and to write the "
-        "source code, tests, configuration files, documentation and the first draft of this report "
-        "and of the slides, under the student's direction. The student is responsible for the "
-        "submitted work.")
+    r.text(*[paragraph.format(l2d=cite("Zhang2020")) for paragraph in STATEMENT])
 
 
 def build(results: Path, config: Path, out: Path) -> Path:

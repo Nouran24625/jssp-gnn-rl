@@ -47,6 +47,21 @@ RUN_COMMANDS = [
     "python scripts/run_all_experiments.py",
     "python scripts/make_tables.py && python scripts/make_figures.py",
     "python report/build_report.py && python report/build_slides.py",
+    "python report/update_readme.py",
+]
+
+# Appendix C of the report and the same section of the README. {l2d} is the citation of L2D.
+STATEMENT = [
+    "Method. The formulation (GIN on the disjunctive graph, PPO, choice of the next operation of a "
+    "job) follows L2D {l2d}. The implementation was written for this project; no code was copied "
+    "from the L2D repository or other scheduling projects, and no pretrained model is used.",
+    "Libraries. PyTorch, NumPy, pandas, SciPy, matplotlib, PyYAML, OR-Tools (CP-SAT), pytest, "
+    "python-docx and python-pptx.",
+    "Data. Taillard instances and bounds from thomasWeise/jsspInstancesAndResults (GPL-3.0), "
+    "downloaded at run time.",
+    "AI assistance. Claude Code (Anthropic) was used to help plan the design and to write the source "
+    "code, tests, configuration files, documentation and the first draft of this report and of the "
+    "slides, under the student's direction. The student is responsible for the submitted work.",
 ]
 
 # (key, reference). [VERIFY] = the details were not confirmed; check before submitting.

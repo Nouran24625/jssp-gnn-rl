@@ -28,4 +28,5 @@ and 0 infeasible schedules, and a rerun computed nothing.
 - [ ] Check the two references marked [VERIFY] (Roy & Sussmann 1964, Balas 1969).
 - [ ] Add your own interpretation to the results and discussion: the builder only states what the CSVs
       show. Text edits go in `report/build_report.py`, since a rebuild overwrites the .docx.
-- [ ] The repository has no README yet; the brief requires one (deliverable A).
+- [ ] Refresh the README tables: `python report/update_readme.py --results results`.
+- [ ] The brief asks for saved checkpoints "where feasible": they are git-ignored; decide how to hand them in.
