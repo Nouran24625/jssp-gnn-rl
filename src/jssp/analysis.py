@@ -119,6 +119,29 @@ def degradation(rows: pd.DataFrame) -> pd.DataFrame:
     return disrupted.groupby(["group", "severity", "method"], sort=False)["delta"].mean().reset_index()
 
 
+def recovery(rows: pd.DataFrame) -> pd.DataFrame:
+    """Single-breakdown probe, per (group, method): makespan increase over the same instance, method
+    and seed without the breakdown, the share of the repair time that reaches the makespan
+    (increase / repair length; above 1 if the restarted work costs more than the repair) and the
+    share of schedules with no increase. Per seed first, then mean and std across seeds."""
+    ok = rows[rows["status"] == "ok"]
+    keys = ["group", "instance", "method", "seed"]
+    base = ok[ok["severity"] == "none"].set_index(keys)["makespan"]
+    hit = ok[ok["severity"] == "probe"].join(base.rename("static"), on=keys).dropna(subset=["static"])
+    hit = hit.assign(delta=hit["makespan"] - hit["static"])
+    hit = hit.assign(share=hit["delta"] / hit["repair_length"], absorbed=100.0 * (hit["delta"] <= 0))
+    values = ["delta", "share", "absorbed", "repair_length"]
+    out = []
+    for (group, method), part in hit.groupby(["group", "method"], sort=False):
+        per_seed = part.groupby("seed")[values].mean()
+        row = {"group": group, "method": method, "n": len(part), "seeds": len(per_seed)}
+        for v in values:
+            row[v] = per_seed[v].mean()
+            row[f"{v}_std"] = per_seed[v].std(ddof=1) if len(per_seed) > 1 else np.nan
+        out.append(row)
+    return pd.DataFrame(out)
+
+
 def load_experiment(results, name: str) -> pd.DataFrame | None:
     """<results>/<name>.csv with gaps added, or None if that experiment has no rows."""
     path = results / f"{name}.csv"

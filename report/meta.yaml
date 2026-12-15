@@ -1,0 +1,9 @@
+# Title-page facts for build_report.py and build_slides.py. Empty values print as "[to fill in]".
+title: "Self-Adaptive Graph RL for Dynamic Job-Shop Scheduling"
+project: "Project 2"
+course: "Graph Neural Networks + Reinforcement Learning (undergraduate project)"
+student: "Nouran Ahmed Ahmed Ali Elshikh"
+student_id: "320230066"
+department: ""
+instructor: ""
+submission_date: ""

@@ -52,8 +52,11 @@ def _solver(
 
 
 def solve_offline(
-    scenario: Scenario, time_limit: float = 60.0, workers: int = 8, seed: int = 0
+    scenario: Scenario, time_limit: float = 60.0, workers: int = 8, seed: int = 0,
+    deterministic: bool = False,
 ) -> SolveResult:
+    """With `deterministic`, `time_limit` is in CP-SAT deterministic time and the workers are
+    interleaved, so the same schedule comes back on every run."""
     J, m = scenario.n_jobs, scenario.n_machines
     last_window = max((we for windows in scenario.windows for _, we in windows), default=0)
     horizon = int(last_window + scenario.release.max() + scenario.real_times.sum())
@@ -84,7 +87,9 @@ def solve_offline(
         model.add(makespan >= ends[j * m + m - 1])
     model.minimize(makespan)
 
-    solver = _solver(time_limit, workers, seed)
+    solver = _solver(time_limit, workers, seed, deterministic)
+    if deterministic and workers > 1:
+        solver.parameters.interleave_search = True
     status = solver.solve(model)
     name = solver.status_name(status)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):

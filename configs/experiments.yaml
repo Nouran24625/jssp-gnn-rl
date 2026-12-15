@@ -44,11 +44,24 @@ experiments:
     severities: [none, low, medium, high]
     methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation, gnn_ppo@abl, abl_static]
     compare: [gnn_ppo@abl, [abl_static]]
+  e3b_recovery:                 # single breakdown vs the same instance without it
+    sets: [test_10x10]
+    severities: [none, probe]
+    methods: [rules, cpsat_reactive, gnn_ppo, mlp_ppo, imitation]
   e4_ablations:
     sets: [test_10x10]
     severities: [none, medium]
     methods: [cpsat_offline, gnn_ppo@abl, abl_k0, abl_gat, abl_sparse]
     compare: [gnn_ppo@abl, [abl_k0, abl_gat, abl_sparse]]
+
+# E3b: one breakdown on the most loaded machine, starting at `at` x the makespan lower bound and
+# lasting `repair` x the mean processing time (no noise, no arrivals).
+probe: {at: 0.5, repair: 2.0}
+
+# CP-SAT cost cap (overrides configs/base.yaml): all CP-SAT together is about 1.5 h on the Mac.
+cpsat:
+  method_deterministic_limit: 5       # offline / hindsight, per instance
+  reactive_deterministic_limit: 0.2   # per re-solve (validation: no worse than 2, far cheaper)
 
 # E5: wall time per instance, one instance at a time (first `instances` of each set, seed 0).
 runtime:

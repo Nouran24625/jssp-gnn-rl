@@ -10,7 +10,7 @@ Resumable: one CSV per (instance set, severity, method, seed) under <results>/ra
 grows. A schedule is recomputed only if it is missing, failed, or was made with a different
 checkpoint or setting. Every schedule goes through the independent validator.
 
-Written to <results>/: e1_main.csv ... e4_ablations.csv (one row per schedule), e5_runtime.csv,
+Written to <results>/: e1_main.csv ... e4_ablations.csv (incl. e3b_recovery.csv) (one row per schedule), e5_runtime.csv,
 e5_training.csv, stats_wilcoxon.csv and runs_status.csv (what is complete, failed or missing).
 """
 from __future__ import annotations
@@ -32,7 +32,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from jssp.analysis import wilcoxon_tests  # noqa: E402
-from jssp.dynamics import load_severities, sample_scenario, static_scenario  # noqa: E402
+from jssp.dynamics import (load_severities, probe_scenario, sample_scenario,  # noqa: E402
+                           static_scenario)
 from jssp.evaluate import schedule_metrics  # noqa: E402
 from jssp.experiments import budgets, done_info, load_experiments, load_yaml, run_dir  # noqa: E402
 from jssp.heuristics import RULES, run_rule  # noqa: E402
@@ -106,35 +107,41 @@ class Runner:
             bks = dict(zip(table["instance"], table["bks"]))
         out = []
         for inst in self.instances(set_name):
-            count = 1 if severity == "none" else spec.get("scenarios", 1)
+            count = 1 if severity in ("none", "probe") else spec.get("scenarios", 1)
             for i in range(count):
-                scenario = static_scenario(inst, self.due_factor) if severity == "none" else \
-                    sample_scenario(inst, i, self.severities[severity], self.due_factor)
+                breakdown = {}
+                if severity == "none":
+                    scenario = static_scenario(inst, self.due_factor)
+                elif severity == "probe":
+                    scenario, breakdown = probe_scenario(inst, due_factor=self.due_factor,
+                                                         **self.exp["probe"])
+                else:
+                    scenario = sample_scenario(inst, i, self.severities[severity], self.due_factor)
                 size = f"{inst.n_jobs}x{inst.n_machines}"
                 out.append({"set": set_name, "severity": severity, "instance": inst.name,
                             "scenario": i, "size": size,
                             "group": f"taillard_{size}" if "taillard" in spec else set_name,
                             "bks": bks.get(inst.name), "instance_hash": inst.hash(),
-                            "sc": scenario})
+                            "sc": scenario} | breakdown)
         return out
 
-    def cp_limit(self, set_name: str, method: str) -> float:
+    def cp_settings(self, method: str) -> tuple[float, int]:
+        """(deterministic-time limit, workers) of a CP-SAT method."""
         if method == "cpsat_reactive":
-            return self.cp["reactive_deterministic_limit"]
-        key = "time_limit_taillard" if "taillard" in self.exp["sets"][set_name] else \
-            "time_limit_synthetic"
-        return self.cp[key]
+            return self.cp["reactive_deterministic_limit"], self.cp["reactive_num_workers"]
+        return self.cp["method_deterministic_limit"], self.cp["method_num_workers"]
 
-    def fingerprint(self, set_name: str, severity: str, method: str, seed: int) -> str | None:
+    def fingerprint(self, severity: str, method: str, seed: int) -> str | None:
         """Everything that determines a unit's schedules; None if its checkpoint is not there."""
-        what = {"method": method, "seed": seed, "due_factor": self.due_factor,
-                "severity": asdict(self.severities[severity]) if severity != "none" else None}
-        if method == "cpsat_offline":
-            what["cpsat"] = [self.cp_limit(set_name, method), self.cp["num_workers"],
-                             self.cp["random_seed"]]
-        elif method == "cpsat_reactive":
-            what["cpsat"] = [self.cp_limit(set_name, method), self.cp["reactive_num_workers"],
-                             self.cp["random_seed"]]
+        if severity == "none":
+            disruption = None
+        elif severity == "probe":
+            disruption = {"probe": self.exp["probe"]}
+        else:
+            disruption = asdict(self.severities[severity])
+        what = {"method": method, "seed": seed, "due_factor": self.due_factor, "severity": disruption}
+        if method in CPSAT:
+            what["cpsat"] = [*self.cp_settings(method), self.cp["random_seed"], "deterministic"]
         elif self.kind(method) == "learned":
             file = self.checkpoint(method, seed)
             if file is None:
@@ -182,17 +189,18 @@ class Runner:
             return (*run_rule(method, [scenario], seed).schedule(0), {})
         from jssp.cpsat import run_reactive, solve_offline
 
-        limit = self.cp_limit(item["set"], method)
+        limit, workers = self.cp_settings(method)
+        cap = {"time_limit": limit, "limit_kind": "deterministic", "num_workers": workers}
         if method == "cpsat_offline":
-            result = solve_offline(scenario, limit, self.cp["num_workers"], self.cp["random_seed"])
+            result = solve_offline(scenario, limit, workers, self.cp["random_seed"],
+                                   deterministic=True)
             if result.start is None:
                 raise RuntimeError(f"CP-SAT found no solution: {result.status}")
-            return result.start, result.end, {"cp_status": result.status, "cp_bound": result.bound,
-                                              "time_limit": limit}
-        env, stats = run_reactive(scenario, limit, workers=self.cp["reactive_num_workers"],
-                                  seed=self.cp["random_seed"])
-        return (*env.schedule(0), {"solves": stats.solves, "failed_solves": stats.failed_solves,
-                                   "time_limit": limit})
+            return result.start, result.end, \
+                cap | {"cp_status": result.status, "cp_bound": result.bound}
+        env, stats = run_reactive(scenario, limit, workers=workers, seed=self.cp["random_seed"])
+        return (*env.schedule(0),
+                cap | {"solves": stats.solves, "failed_solves": stats.failed_solves})
 
     def compute(self, batch: list[dict], method: str, seed: int) -> list[dict]:
         """Result columns for each item of `batch` (one item unless the method is learned)."""
@@ -219,7 +227,7 @@ class Runner:
                      "seconds": (time.perf_counter() - t0) / len(batch)} for _ in batch]
 
     def run_unit(self, set_name, severity, method, seed, *, timing=False, count=None) -> None:
-        fingerprint = self.fingerprint(set_name, severity, method, seed)
+        fingerprint = self.fingerprint(severity, method, seed)
         if fingerprint is None:
             print(f"skip {method} seed {seed}: no finished run", flush=True)
             return
@@ -291,7 +299,7 @@ class Runner:
                 except FileNotFoundError as error:
                     status.append(entry | {"status": "missing_instances", "error": str(error)})
                     continue
-                fingerprint = self.fingerprint(set_name, severity, method, seed)
+                fingerprint = self.fingerprint(severity, method, seed)
                 if fingerprint is None:
                     status.append(entry | {"status": "missing_checkpoint", "expected": len(items)})
                     continue

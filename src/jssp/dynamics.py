@@ -1,7 +1,7 @@
 """Exogenous disruption scenarios, sampled before an episode and independent of the policy."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -69,6 +69,23 @@ def static_scenario(inst: Instance, due_factor: float = 1.5) -> Scenario:
         p_max=int(inst.times.max()),
         name=inst.name,
     )
+
+
+def probe_scenario(inst: Instance, at: float, repair: float, due_factor: float = 1.5
+                   ) -> tuple[Scenario, dict]:
+    """Single-breakdown recovery probe: the static instance with one repair window on its most loaded
+    machine (ties: lowest index). It starts at `at` x S (S = makespan lower bound) and lasts
+    `repair` x the mean processing time. Exogenous, so every method faces the same breakdown.
+    Returns the scenario and {breakdown_machine, breakdown_start, repair_length}."""
+    load = np.zeros(inst.n_machines, dtype=np.int64)
+    np.add.at(load, inst.machines.ravel(), inst.times.ravel())
+    machine = int(load.argmax())
+    start = max(1, round(at * inst.lower_bound()))
+    length = max(1, round(repair * float(inst.times.mean())))
+    windows = tuple(((start, start + length),) if i == machine else () for i in range(inst.n_machines))
+    scenario = replace(static_scenario(inst, due_factor), windows=windows,
+                       name=f"{inst.name}/probe")
+    return scenario, {"breakdown_machine": machine, "breakdown_start": start, "repair_length": length}
 
 
 def sample_scenario(

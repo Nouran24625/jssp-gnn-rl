@@ -87,4 +87,45 @@ def test_pipeline_end_to_end_on_6x6(tmp_path):
     run("make_tables.py", "--results", str(tmp_path))
     run("make_figures.py", "--results", str(tmp_path))
     assert "SMOKE TEST" in (tmp_path / "RESULTS.md").read_text()
-    assert len(list((tmp_path / "figures").glob("*.png"))) == 6
+    assert len(list((tmp_path / "figures").glob("*.png"))) == 7
+
+
+def test_probe_breakdown_and_recovery_share():
+    from jssp.analysis import recovery
+    from jssp.dynamics import probe_scenario
+    from jssp.heuristics import run_rule
+    from jssp.instances import random_instance
+    from jssp.validator import validate_schedule
+
+    inst = random_instance(5, 4, np.random.default_rng(1))
+    scenario, info = probe_scenario(inst, at=0.5, repair=2.0)
+    load = [int(inst.times[inst.machines == m].sum()) for m in range(4)]
+    assert info["breakdown_machine"] == int(np.argmax(load))
+    assert info["repair_length"] == round(2.0 * inst.times.mean())
+    window = (info["breakdown_start"], info["breakdown_start"] + info["repair_length"])
+    assert [w for w in scenario.windows if w] == [(window,)]
+    env = run_rule("MOPNR", [scenario])
+    assert not validate_schedule(scenario, *env.schedule(0), env.makespan()[0])
+
+    rows = pd.DataFrame([
+        {"group": "g", "instance": i, "method": "a", "seed": 0, "status": "ok", "severity": s,
+         "makespan": mk, "repair_length": 20}
+        for i, s, mk in [("x", "none", 100), ("x", "probe", 110), ("y", "none", 90),
+                         ("y", "probe", 90)]])
+    r = recovery(rows).iloc[0]
+    assert (r["delta"], r["share"], r["absorbed"]) == (5.0, 0.25, 50.0)
+
+
+def test_report_and_slides_without_results_are_pending(tmp_path):
+    pytest.importorskip("docx")
+    pytest.importorskip("pptx")
+    for script, name in (("build_report.py", "r.docx"), ("build_slides.py", "s.pptx")):
+        done = subprocess.run([sys.executable, f"report/{script}", "--results", str(tmp_path), "--out",
+                               str(tmp_path / name)], cwd=ROOT, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr[-3000:]
+    from docx import Document
+
+    doc = Document(str(tmp_path / "r.docx"))
+    headings = [p.text for p in doc.paragraphs if p.style.name == "Heading 1"]
+    assert [int(h.split(".")[0]) for h in headings] == list(range(2, 12))  # 1 is the title page
+    assert "[pending run]" in "".join(c.text for t in doc.tables for r in t.rows for c in r.cells)

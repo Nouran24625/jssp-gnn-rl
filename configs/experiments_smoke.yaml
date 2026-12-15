@@ -44,6 +44,10 @@ experiments:
     severities: [none, low, medium, high]
     methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation, gnn_ppo@abl, abl_static]
     compare: [gnn_ppo@abl, [abl_static]]
+  e3b_recovery:
+    sets: [test_6x6]
+    severities: [none, probe]
+    methods: [rules, cpsat_reactive, gnn_ppo, mlp_ppo, imitation]
   e4_ablations:
     sets: [test_6x6]
     severities: [none, medium]
@@ -53,6 +57,7 @@ runtime:
   sets: [test_6x6, gen_15x15]
   instances: 1
   methods: [rules, cpsat_offline, cpsat_reactive, gnn_ppo, mlp_ppo, imitation]
+probe: {at: 0.5, repair: 2.0}
 cpsat:                          # overrides configs/base.yaml
-  time_limit_synthetic: 2
-  time_limit_taillard: 2
+  method_deterministic_limit: 0.5
+  reactive_deterministic_limit: 0.2

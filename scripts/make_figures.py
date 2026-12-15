@@ -19,7 +19,7 @@ import pandas as pd  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from jssp.analysis import load_experiment, summarise  # noqa: E402
+from jssp.analysis import load_experiment, recovery, summarise  # noqa: E402
 from jssp.utils import results_root  # noqa: E402
 
 GREY = "#8a8a8a"
@@ -110,6 +110,27 @@ def e3_figure(rows: pd.DataFrame):
     return fig
 
 
+def e3b_figure(rows: pd.DataFrame):
+    """Share of the repair delay that reaches the makespan, smallest on top."""
+    part = recovery(rows).sort_values("share", ascending=False)
+    groups = part["group"].unique()
+    fig, axes = plt.subplots(1, len(groups), figsize=(6 * len(groups), 0.35 * len(part) + 1),
+                             squeeze=False)
+    for ax, group in zip(axes[0], groups):
+        p = part[part["group"] == group]
+        y = np.arange(len(p))
+        colors = [STYLE["gnn_ppo"][1] if m == "gnn_ppo" else GREY for m in p["method"]]
+        ax.barh(y, p["share"], xerr=p["share_std"].fillna(0), color=colors, height=0.7,
+                error_kw={"elinewidth": 1})
+        ax.set_yticks(y, [STYLE.get(m, (m,))[0] if m != "MOPNR" else "MOPNR" for m in p["method"]])
+        ax.grid(axis="y", visible=False)
+        ax.axvline(1, color="#444444", linewidth=1, linestyle=":")
+        ax.set_xlabel("makespan increase / repair length")
+        ax.set_title(f"Single breakdown, {group}")
+    fig.tight_layout()
+    return fig
+
+
 def e5_figure(rows: pd.DataFrame):
     ok = rows[rows["status"] == "ok"]
     seconds = ok.groupby(["method", "group"], sort=False)["seconds"].mean()
@@ -164,7 +185,7 @@ def main() -> None:
     smoke = set(status["experiment_config"]) != {"main"}
 
     makers = {"e1_main": bar_figure, "e2_generalisation": e2_figure, "e3_robustness": e3_figure,
-              "e4_ablations": bar_figure, "e5_runtime": e5_figure}
+              "e3b_recovery": e3b_figure, "e4_ablations": bar_figure, "e5_runtime": e5_figure}
     for name, make in makers.items():
         rows = load_experiment(results, name)
         if rows is None:

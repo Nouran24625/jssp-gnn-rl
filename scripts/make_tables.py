@@ -15,7 +15,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from jssp.analysis import degradation, load_experiment, summarise  # noqa: E402
+from jssp.analysis import degradation, load_experiment, recovery, summarise  # noqa: E402
 from jssp.utils import results_root  # noqa: E402
 
 
@@ -126,6 +126,15 @@ def build(results: Path) -> str:
         out.append("## E2. Size generalisation (trained on 10×10)\n\nGap % to CP-SAT "
                    "(synthetic sets) or to the best known solution (Taillard, 2020-11 snapshot of "
                    "thomasWeise/jsspInstancesAndResults).\n")
+        offline = rows[(rows["method"] == "cpsat_offline") & (rows["status"] == "ok")]
+        if len(offline):
+            optimal = offline[offline["group"].str.startswith("gen")].groupby("group", sort=False)[
+                "cp_status"].agg(lambda s: f"{int((s == 'OPTIMAL').sum())} of {len(s)}")
+            out.append(f"CP-SAT is capped at {offline['time_limit'].iloc[0]:g} deterministic time "
+                       "units per instance. The synthetic sets have no best known solutions, so their "
+                       "reference is that capped run (CP-SAT's own gap is 0 by construction, and "
+                       "other methods can be negative). Proven optimal: "
+                       + ", ".join(f"{g} {v}" for g, v in optimal.items()) + ".\n")
         out.append(markdown(pivot(summary, "group", "gap_pct")))
         out.append("Makespan:\n\n" + markdown(pivot(summary, "group", "makespan", 1)))
         bad = summary[(summary["failed"] > 0) | (summary["infeasible"] > 0)]
@@ -151,6 +160,27 @@ def build(results: Path) -> str:
             out.append("### Makespan increase over the undisrupted instance\n\n"
                        + markdown(table.map(lambda v: f"{v:.1f}").reset_index()))
         out.append(tests_section(stats, "e3_robustness"))
+
+    rows = load_experiment(results, "e3b_recovery")
+    if rows is not None:
+        r = recovery(rows)
+        if len(r):
+            out.append("## E3b. Recovery from a single breakdown\n\nOne repair window on the most "
+                       f"loaded machine, mean length {r['repair_length'].mean():.1f} time units, "
+                       "compared with the same instance without it. The share is the makespan "
+                       "increase divided by the repair length (the interrupted operation restarts, "
+                       "so it can exceed 1).\n")
+            for group, part in r.groupby("group", sort=False):
+                part = part.sort_values("delta")
+                out.append(f"### {group}\n\n" + markdown(pd.DataFrame({
+                    "method": part["method"],
+                    "makespan increase": [mean_std(a, b) for a, b in
+                                          zip(part["delta"], part["delta_std"])],
+                    "share of repair delay": [mean_std(a, b, 2) for a, b in
+                                              zip(part["share"], part["share_std"])],
+                    "no increase %": [mean_std(a, b) for a, b in
+                                      zip(part["absorbed"], part["absorbed_std"])],
+                    "seeds": part["seeds"], "schedules": part["n"]})))
 
     rows = load_experiment(results, "e4_ablations")
     if rows is not None:

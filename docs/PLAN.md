@@ -155,9 +155,9 @@ differs. Every produced schedule goes through the independent validator.
 | method | kind | notes |
 |---|---|---|
 | FIFO, SPT, LPT, MWKR, MOPNR, CR, Random | dispatching rules | **Non-delay** (M1): priority among the candidates that can start earliest; ties go to the lowest job id. Random: 5 seeds. |
-| CP-SAT static | exact / anytime | Interval model with NoOverlap. 60 s (synthetic) or 300 s (Taillard). Reports UB, proven LB and status. **Runs on the Mac CPU.** |
-| CP-SAT reactive | periodic re-optimisation | Re-solves at every breakdown or arrival, and at least every p̄ time units. Started operations are fixed, committed ones keep their machine order (the env cannot undo a commitment), known windows are blocked, nominal p is used. Warm-started from the previous plan. Objective, lexicographic: makespan, then **sum of job completion times** (tie-break). **1 worker, `max_deterministic_time` = 2** per re-solve, shared by the two stages (no wall-clock limit), so runs repeat exactly. Mac CPU. |
-| CP-SAT hindsight | offline bound | The full scenario is known in advance: UB and a valid LB, 60 s. Mac CPU. |
+| CP-SAT static | exact / anytime | Interval model with NoOverlap. In the experiments: **capped at 5 deterministic time units per instance**, 8 interleaved workers (repeatable). Reports UB, proven LB and status. **Runs on the Mac CPU.** |
+| CP-SAT reactive | periodic re-optimisation | Re-solves at every breakdown or arrival, and at least every p̄ time units. Started operations are fixed, committed ones keep their machine order (the env cannot undo a commitment), known windows are blocked, nominal p is used. Warm-started from the previous plan. Objective, lexicographic: makespan, then **sum of job completion times** (tie-break). **1 worker, `max_deterministic_time` = 0.2** per re-solve (2 in M1; see §6), shared by the two stages (no wall-clock limit), so runs repeat exactly. Mac CPU. |
+| CP-SAT hindsight | offline bound | The full scenario is known in advance: UB and a valid LB, same cap as static. Mac CPU. |
 | **MLP-PPO** (RL, no GNN) | per-candidate MLP | Each candidate is scored by an MLP over [its own node features (which already include job and machine aggregates: features 4–14) ‖ fixed global statistics (mean and max of the present nodes' raw features, number of candidates, t/S)]. The critic is an MLP over the fixed global statistics. There is no message passing and no learned aggregation over the graph. It works at any size, so it is included in the generalisation experiments. Same PPO, same budget, same tuning grid. |
 | Imitation GNN (GNN, no RL) | behaviour cloning | The same GIN actor, trained on CP-SAT expert trajectories: 1000 static 10×10 instances, labels made on the Mac (`scripts/gen_expert_data.py`, OR-Tools in `.venv`; all 1000 solved to optimality, 118 s in total, see `results/expert/expert_10x10.json`). The instances come from the training stream with run seed 999, which no RL run uses, and val/test/gen instances are rejected. The expert picks the candidate with the smallest CP-SAT start. Replaying an optimal start order through our insertion env reproduces the optimal makespan (proof sketch in the code; tested in M1, and checked on all 1000 expert instances). Loss: cross-entropy over the candidates, with optional label smoothing over the candidates only. |
 | **GNN-PPO (proposed)** | GNN + RL | GIN encoder (K = 2, hidden 64, separate weights for conjunctive and disjunctive edges). The actor is an MLP on [h_o ‖ h_G] giving masked logits; the critic is an MLP on h_G. Greedy at test time. |
@@ -212,9 +212,23 @@ checkpoints):
 - **E4, ablations:** k0, GAT and sparse reward, 3 seeds, against GNN-PPO's T_abl checkpoints.
 - **E5, runtime:** seconds per instance, one at a time, and training wall time.
 
-Not in the pipeline (dropped from the earlier list for time): 6×6 and 20×20 generalisation, disruption types
-one at a time, and the single-breakdown recovery probe. The first two are config entries away; the probe
-would need new scenario code.
+- **E3b, recovery probe** (the brief's "recovery time after disruptions"): the 10×10 test instances with a
+  single breakdown on the most loaded machine, starting at 0.5 × S and lasting 2 × p̄, no other disruption.
+  Reported per method against the same instance without it: makespan increase, the share of the repair delay
+  that reaches the makespan (increase / repair length; can exceed 1 because the operation restarts) and the
+  share of instances with no increase. Rules, CP-SAT re-planning and the three learned methods.
+
+Not in the pipeline (dropped for time): 6×6 and 20×20 generalisation and disruption types one at a time;
+both are config entries away.
+
+**CP-SAT cost cap** (`configs/experiments.yaml`; all CP-SAT together about 1.5 h on the Mac, estimated from
+measured per-instance times): offline solves stop at 5 deterministic time units, re-planning at 0.2 per
+re-solve. 10×10 hindsight solves are still proven optimal (15 of 15 checked on validation instances). The
+re-planning limit was chosen on 8 validation instances: mean makespan at medium 1570.5 / 1563.5 / 1577.0 and
+at high 2708.6 / 2588.9 / 2489.6 for limits 2 / 0.5 / 0.2, so no worse, and high severity fell from 16 s to
+6 s per instance. **Gap reference for large instances:** Taillard uses the best known solutions. The
+synthetic 20×15 and 30×20 sets have none, so their reference is the capped CP-SAT run itself: not optimal,
+and other methods' gaps there can be negative.
 
 **Metrics:**
 - Makespan.
@@ -273,9 +287,8 @@ T_main is then set and frozen in `configs/` before any main run.
 
 **On the Mac (CPU, in parallel):**
 - CP-SAT expert labels: 1000 × 10×10 instances, estimated about 1 h; measured 118 s (done 12-14).
-- CP-SAT static bounds on the test and generalisation sets, plus Taillard at 300 s each: about 8 h, which can
-  run overnight.
-- Reactive and hindsight CP-SAT on the dynamic tests: about 3 h.
+- CP-SAT in the experiments, capped (section 6): about 1.5 h in total (re-planning on 10×10 ≈ 1 h, the
+  230 generalisation instances ≈ 25 min, hindsight on 10×10 ≈ 10 min). Estimated from per-instance timings.
 
 **If the Mac is about as fast as the T4** (the pilot decides; the threshold is ≤ 1.3× the T4's time per PPO
 iteration), training runs are split between Colab and the Mac. Budgets are counted in transitions, so the
@@ -341,6 +354,7 @@ The validator runs on **every** evaluated schedule; a failure is counted and log
   *Status 12-15:* tuning grid cut to 4 per method; the experiment pipeline is written (`tune.py`,
   `train_all.py`, `run_all_experiments.py`, `make_tables.py`, `make_figures.py`, the Colab notebook) and
   checked end to end on 6×6 with tiny budgets. Still to do: the T4 pilot and confirming T_main.
+  Also 12-15: recovery probe (E3b), CP-SAT cost cap, `report/build_report.py` and `report/build_slides.py`.
 - **M4, 12-16/18:** main runs and ablations (Colab plus the Mac).
 - **M5, 12-18/19:** evaluation, tables, figures, README, the Word report and the slides.
 

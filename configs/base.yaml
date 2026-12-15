@@ -22,4 +22,7 @@ cpsat:
   reactive_deterministic_limit: 2
   reactive_num_workers: 1
   random_seed: 0
+  # CP-SAT as a method in run_all_experiments.py: a short, reproducible cap per instance
+  method_deterministic_limit: 5
+  method_num_workers: 8        # interleaved, so the result does not depend on thread timing
 random_rule_seeds: 5
