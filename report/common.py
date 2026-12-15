@@ -336,8 +336,24 @@ class Results:
             minutes = t["wall_s"] / 60
             out.append([NAMES.get(method, method), str(len(t)),
                         fmt(minutes.mean(), minutes.std() if len(t) > 1 else np.nan),
-                        ", ".join(sorted(set(t["device"])))])
+                        ", ".join(sorted(set(t["device"])))
+                        + (f" ({int(t['concurrent'].max())} runs at once)"
+                           if "concurrent" in t and t["concurrent"].max() > 1 else "")])
         return header, out
+
+    def devices_sentence(self) -> str:
+        data = read_csv(self.dir / "e5_training.csv")
+        if data is None or self.status is None:
+            return f"Training devices: {PENDING}."
+        t = data[data["stage"] == "train"]
+        used = t.groupby(t["run"].str.rsplit("_s", n=1).str[0])["device"].apply(
+            lambda d: "/".join(sorted(set(d))))
+        out = "Training devices: " + ", ".join(f"{NAMES.get(m, m)} {d}" for m, d in used.items()) + "."
+        if t["device"].nunique() > 1:
+            out += (" Reinforcement-learning budgets are counted in transitions, so the device changes "
+                    "only wall time. The imitation cap is a wall time measured on the GNN-PPO device, "
+                    "so it does not mean equal computation across devices.")
+        return out
 
     def tuning_table(self):
         grid = load_yaml(self.exp["tune_grid"])

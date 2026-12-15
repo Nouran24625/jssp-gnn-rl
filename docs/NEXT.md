@@ -12,11 +12,21 @@ and 0 infeasible schedules, and a rerun computed nothing.
 - [ ] **verify on Colab:** resuming a training run on CUDA. A bug that broke resume on a GPU was fixed and
       checked on the Mac GPU (MPS) only.
 
-## Before the real runs
-- [ ] Run the notebook's phase 0 pilot and confirm one run takes at most about 40 min. T_main
-      (`budget_transitions`, 6.4M) is still provisional. On the Mac CPU it would take far longer than that.
-- [ ] All phase times in the notebook and PLAN.md §7 are estimates. CP-SAT (about 1.5 h on the Mac, from
-      measured per-instance times) will be slower on Colab's 2 CPUs.
+## The real runs (PLAN.md section 7; about 3.9 GPU-hours per account, about 12 h on the Mac)
+- [ ] **Today, Mac:** `python scripts/download_taillard.py && python scripts/run_all_experiments.py --only baselines`
+      (needs OR-Tools; about 1.5 h).
+- [ ] **Account 1 and 2:** notebook setup, set `ACCOUNT`, phase 1 (tuning, about 35 min each).
+      Watch `s/it` in the first progress table and keep or lower `PROCS`.
+- [ ] Download both `results` folders, `python scripts/merge_results.py A B --out results`, upload
+      `results/tuning/best.yaml` to both Drives.
+- [ ] **Account 1 and 2:** phase 2 (main runs, up to 2 h 45 min each) and phase 3 (`abl_static`).
+- [ ] Download and merge again. **Mac:** ablations (7 h, overnight; `caffeinate -i` keeps it awake), then
+      imitation tuning and training (3 h).
+- [ ] **Mac:** `run_all_experiments.py --only learned --device cpu`, then tables, figures, report.
+- [ ] The Mac needs one environment with torch, pandas, scipy, matplotlib, PyYAML, OR-Tools, python-docx and
+      python-pptx (`pip install -r requirements.txt` in a new venv), or keep using two as on 12-15.
+
+Still estimates: validation time per run, MLP-PPO speed, the gain from 2 processes, evaluation time.
 
 ## After the real runs
 - [ ] Put the results (the CSVs, `runs/`, `tuning/`, `environment.txt`) in `results/`, then:

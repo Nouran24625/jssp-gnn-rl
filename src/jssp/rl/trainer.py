@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import time
 from pathlib import Path
@@ -196,6 +197,8 @@ def train(cfg: dict, seed: int, run_dir: Path, *, max_iterations: int | None = N
     if state["iteration"] == 0 and not (run_dir / "val_log.csv").exists():
         validate_and_checkpoint()
 
+    # Runs sharing the GPU (train_parallel.py) lengthen wall time; keep that with the run.
+    state["concurrent"] = max(state.get("concurrent", 1), int(os.environ.get("JSSP_CONCURRENT", "1")))
     stop = total_iterations if max_iterations is None else min(total_iterations, max_iterations)
     while state["iteration"] < stop:
         t0 = time.perf_counter()

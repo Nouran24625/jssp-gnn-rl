@@ -1,11 +1,11 @@
 # GNN-PPO, main runs (PLAN.md sections 5-6). 10x10, trained with disruptions (severity medium).
-# budget_transitions is PROVISIONAL: T_main is frozen after the pilot (~20 min per run on the slower device).
+# T_main was set from the T4 pilot (3.35 s per iteration of 7,680 transitions); do not change it once runs exist.
 name: gnn_ppo
 size: [10, 10]
 severity: medium
 batch: 64                     # B parallel episodes per PPO iteration
-budget_transitions: 6400000   # T_main (provisional)
-snapshot_budgets: [3200000]   # T_abl = T_main / 2: best-val checkpoint kept for the ablations
+budget_transitions: 4000000   # T_main: about 30 min of training on a T4 (PLAN.md section 7)
+snapshot_budgets: [2000000]   # T_abl = T_main / 2: best-val checkpoint kept for the ablations
 device: auto                  # auto | cuda | mps | cpu
 model: {type: gnn, conv: gin, layers: 2, hidden: 64, heads: 4}
 ppo:

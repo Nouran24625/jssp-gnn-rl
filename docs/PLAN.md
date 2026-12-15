@@ -189,7 +189,7 @@ automatically. `device: auto | cuda | mps | cpu`; the device and wall time are l
 - tuning: T_tune = T_main/4.
 
 Imitation gets the mean training wall time of the matching GNN-PPO runs as its cap (`train_all.py`,
-`tune.py`). T_main is checked with the T4 pilot so that one run takes at most about 40 min.
+`tune.py`). T_main = 4,000,000 from the T4 pilot: about 30 min of training per run (section 7).
 
 **Tuning** (validation only, 1 seed, T_tune; `scripts/tune.py`, `configs/tune_grid.yaml`). Each learned
 method gets a grid of the **same size, 2 × 2 = 4 configurations**:
@@ -266,44 +266,80 @@ validation instances, medium, without → with: 6×6 1079.1 → 1021.0 (10 insta
 10×10 1532.5 → 1514.7 (8 better, 5 equal, 7 worse). No significance test on this sample. Of 1293 re-solves,
 all makespan stages were proven optimal and 8 tie-break stages were not.
 
-## 7. Compute plan (target ≈ 8 GPU-hours, discussion on 2026-12-20)
+## 7. Compute plan (≈ 8 GPU-hours across 2 Google accounts, plus the Mac, by Saturday 12-19)
 
-These are **estimates, not measurements.** `scripts/pilot_timing.py` measures:
-- in M0: the env alone (transitions per second, static and dynamic, on the Mac CPU);
-- from M2 on: full PPO iterations on the Mac CPU, the Mac MPS and the Colab T4.
+### Measured
+| what | value | source |
+|---|---|---|
+| GNN-PPO iteration, 10×10 medium (7,680 transitions), T4 | 3.35 ± 0.44 s (rollout 2.20, update 1.15), 2,294 transitions/s | T4 pilot, 12-15 |
+| the same on the Mac CPU | 10.88 s | `results/pilot_ppo.csv` |
+| imitation on the Mac CPU | 50.9 ms per batch, 19.9 s per epoch, 16.6 min for 50 epochs | 40 batches, 12-15 |
+| greedy decoding on the Mac CPU | 100 instances of 10×10 in 1.0 s, 10 of 100×20 in 43 s | untrained GNN, 12-15 |
+| CP-SAT, capped | about 1.5 h in total | estimate from per-instance timings (section 6) |
 
-T_main is then set and frozen in `configs/` before any main run.
+### Budgets
+T_main = **4,000,000** transitions (521 iterations, **29 min** of training on a T4), the same for GNN-PPO and
+MLP-PPO. T_abl = 2,000,000 (261 iterations, 15 min), T_tune = 1,000,000 (131 iterations, 7 min).
 
-| block | runs | est. minutes each | GPU-h |
-|---|---|---|---|
-| Pilot timing | 1 | 10 | 0.2 |
-| Tuning: 3 methods × 4 configs, T_tune | 12 | ~5 | 1.0 |
-| Main: GNN-PPO × 5 seeds, T_main | 5 | ~20 | 1.7 |
-| Main: MLP-PPO × 5 seeds, T_main | 5 | ~15 | 1.3 |
-| Main: Imitation GNN × 5 seeds | 5 | ~8 | 0.7 |
-| Ablations: k0, GAT, sparse reward, static-trained, × 3 seeds, T_abl | 12 | ~10 | 2.0 |
-| Evaluation of learned models (E1–E5) | — | — | ~1.0 |
-| **Total** | **40** | | **≈ 7.9** |
+### GPU (one run at a time)
+The pilot excludes validation; 4 min per main run is an **estimate**. MLP-PPO was not timed and is assumed to
+cost the same as GNN-PPO (it does less work on the GPU).
 
-**On the Mac (CPU, in parallel):**
-- CP-SAT expert labels: 1000 × 10×10 instances, estimated about 1 h; measured 118 s (done 12-14).
-- CP-SAT in the experiments, capped (section 6): about 1.5 h in total (re-planning on 10×10 ≈ 1 h, the
-  230 generalisation instances ≈ 25 min, hindsight on 10×10 ≈ 10 min). Estimated from per-instance timings.
+| block | account | runs | min each | GPU-h |
+|---|---|---|---|---|
+| tuning GNN-PPO / MLP-PPO | 1 / 2 | 4 + 4 | 8.5 | 1.1 |
+| main: GNN-PPO and MLP-PPO, `--shard 1/2` and `2/2` | 1 and 2 | 10 | 33 | 5.5 |
+| `abl_static` | 1 and 2 | 3 | 17 | 0.8 |
+| setup in new sessions | both | | | 0.3 |
+| **total** | | | | **7.7 (about 3.9 per account)** |
 
-**If the Mac is about as fast as the T4** (the pilot decides; the threshold is ≤ 1.3× the T4's time per PPO
-iteration), training runs are split between Colab and the Mac. Budgets are counted in transitions, so the
-device changes only wall time. Bit-for-bit reproducibility holds only within one device type, and the report
-states which device each run used.
+**Two runs per T4** (`scripts/train_parallel.py`): the rollout is CPU-bound, so a second process can fill the
+idle GPU time, but a free Colab runtime has few CPU cores and **the gain has not been measured**. It is not
+needed to fit the table above. With 2 processes: up to 4.6 s per iteration is at least 1.45 times the
+throughput with each run under 40 min; from 6.7 s there is no gain and `PROCS = 1` is right. The number of
+processes is stored in each run's `done.json` and shown with the training times.
 
-### Cut order (declared before any results; applied top-down only if time or quota runs short)
-1. **Drop new job arrivals** from training scenarios and all experiments. Dynamics become breakdowns + noise.
-2. Drop severity `high` and the E3 runs that test one disruption type at a time.
-3. Drop the GIN-vs-GAT ablation.
-4. Taillard: limit to ta01–ta50, with the CP-SAT limit cut to 60 s.
-5. Cut the E5 recovery probe to one breakdown time (50 %) and 2 repair lengths.
+### Mac CPU
+| block | runs | hours (measured rates) |
+|---|---|---|
+| ablations k0, GATv2, sparse reward (3 seeds each, 47 min per run) | 9 | 7.1 |
+| imitation tuning and 5 seeds (about 20 min each with validation) | 9 | 3.0 |
+| CP-SAT and rules (`--only baselines`, needs no trained model) | | 1.5 |
+| evaluating the learned models (E1–E5) | | about 0.5 (estimate) |
+| **total** | | **about 12** |
 
-**Never cut:** the 5 seeds of the main comparison (GNN-PPO vs MLP-PPO vs Imitation GNN vs rules vs CP-SAT),
-the validator on every schedule, and reporting of failed runs.
+Runtime measurements (E5) need an otherwise idle Mac.
+
+### Order
+1. **12-15:** tuning on both accounts. Mac: `run_all_experiments.py --only baselines`.
+2. Merge the tuning folders, upload `best.yaml` to both Drives.
+3. **12-16:** main runs, then `abl_static`.
+4. **12-16/17:** merge; Mac: ablations overnight, then imitation.
+5. **12-18:** evaluation, tables, figures, report. **12-19:** buffer.
+
+Free-tier Colab limits are not published or guaranteed; if an account is cut off, its runs resume later or
+move to the Mac (94 min per main run).
+
+### Consequences of the split, to state in the report
+- Every ablation keeps all its seeds on one device. PPO budgets are in transitions, so the device changes only
+  wall time; results are bit-for-bit repeatable only within one device type.
+- Imitation trains on the Mac CPU under a cap equal to GNN-PPO's T4 wall time: equal wall time on different
+  hardware is not equal computation. It is expected to finish its 50 epochs first (17 min). If its validation
+  curve is still falling at 50 epochs, say so.
+- Training wall times are not comparable between devices or between 1 and 2 processes per GPU.
+
+### Cut order (declared before any results; apply top-down only if time or quota runs short)
+0. No loss of science: move `abl_static`, then unfinished main runs, from the T4 to the Mac.
+1. Drop the GATv2 ablation (2.4 Mac-hours).
+2. Drop the sparse-reward ablation (2.4 Mac-hours).
+3. Drop the K = 0 ablation (2.4 Mac-hours; MLP-PPO still tests the graph encoder).
+4. Drop `abl_static` (RQ3 then has no static-training comparison).
+5. Drop severity `high` and Taillard ta51–ta80 (CP-SAT and evaluation time only).
+
+A dropped run stays in the tables as missing, and the report says why.
+
+**Never cut:** the 5 seeds of GNN-PPO, MLP-PPO and imitation, equal tuning effort, the validator on every
+schedule, and reporting of failed runs.
 
 ## 8. Validator and tests
 
@@ -355,6 +391,7 @@ The validator runs on **every** evaluated schedule; a failure is counted and log
   `train_all.py`, `run_all_experiments.py`, `make_tables.py`, `make_figures.py`, the Colab notebook) and
   checked end to end on 6×6 with tiny budgets. Still to do: the T4 pilot and confirming T_main.
   Also 12-15: recovery probe (E3b), CP-SAT cost cap, `report/build_report.py` and `report/build_slides.py`.
+  Also 12-15: T4 pilot done, T_main = 4M, run sharding and merging (section 7).
 - **M4, 12-16/18:** main runs and ablations (Colab plus the Mac).
 - **M5, 12-18/19:** evaluation, tables, figures, README, the Word report and the slides.
 
@@ -368,7 +405,7 @@ src/jssp/  __init__.py instances.py dynamics.py env.py validator.py heuristics.p
            models/{gnn.py,mlp.py} rl/{ppo.py,trainer.py} expert.py imitation.py evaluate.py experiments.py
            analysis.py utils.py
 scripts/   download_taillard.py gen_expert_data.py pilot_timing.py record_environment.py tune.py train.py
-           train_all.py run_baselines.py evaluate.py run_all_experiments.py make_tables.py make_figures.py
+           train_all.py train_parallel.py progress.py merge_results.py run_baselines.py evaluate.py run_all_experiments.py make_tables.py make_figures.py
 tests/     test_instances.py test_dynamics.py test_env.py test_masking.py test_validator.py
            test_makespan_reward.py test_cpsat_replay.py test_pipeline.py ...
 colab/run_all.ipynb   results/   report/   docs/

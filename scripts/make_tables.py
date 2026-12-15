@@ -212,7 +212,8 @@ def build(results: Path) -> str:
                 "method": list(g.groups), "runs": g.size().values,
                 "minutes": [mean_std(a / 60, b / 60) for a, b in
                             zip(g["wall_s"].mean(), g["wall_s"].std())],
-                "device": g["device"].agg(lambda d: ", ".join(sorted(set(d)))).values})))
+                "device": g["device"].agg(lambda d: ", ".join(sorted(set(d)))).values,
+                "runs at once": (g["concurrent"].max().values if "concurrent" in t else 1)})))
     return "\n".join(s for s in out if s)
 
 

@@ -85,7 +85,7 @@ python -m pytest -q -m "not slow"
 ### Google Colab
 
 Open [colab/run_all.ipynb in Colab](https://colab.research.google.com/github/Nouran24625/jssp-gnn-rl/blob/master/colab/run_all.ipynb),
-choose a T4 GPU and run the setup cells, then one cell per phase. The notebook clones this repository,
+choose a T4 GPU, run the setup cells, set `ACCOUNT`, then run one cell per phase. The notebook clones this repository,
 installs it, and saves everything to `MyDrive/jssp-gnn-rl/results`. Every phase resumes after a disconnect.
 
 ## Data
@@ -116,8 +116,15 @@ python scripts/make_tables.py
 python scripts/make_figures.py
 ```
 
-Expert data (for imitation) takes minutes on a CPU, tuning about 1 h, and the 15 main training runs about
-3.5 h. The table appears in `results/RESULTS.md` under E1.
+Expert data (for imitation) takes minutes on a CPU, PPO tuning about 1 h on a T4, and the 10 main PPO runs
+about 5.5 h one at a time. The table appears in `results/RESULTS.md` under E1.
+
+### Splitting the work between machines
+
+Training can be divided with `--shard i/n` (e.g. two Colab accounts), run two at a time on one GPU with
+`scripts/train_parallel.py`, followed with `scripts/progress.py`, and combined with
+`python scripts/merge_results.py DIR_A DIR_B --out results`. The plan used here is in section 7 of
+[docs/PLAN.md](docs/PLAN.md).
 
 ### All other experiments
 

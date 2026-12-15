@@ -67,6 +67,33 @@ def run_dir(exp: dict, method: str, seed: int) -> Path:
     return exp["results"] / "runs" / f"{method}_s{seed}"
 
 
+def planned_runs(exp: dict, group: str = "all") -> list[tuple[str, int]]:
+    """(name, seed) of the main and/or ablation training runs, in training order."""
+    runs = []
+    if group in ("main", "all"):
+        # All GNN-PPO seeds come first: their wall time is the imitation cap.
+        runs += [(name, s) for name in exp["methods"] for s in exp["seeds"]]
+    if group in ("ablations", "all"):
+        runs += [(name, s) for name in exp.get("ablations", {}) for s in exp["ablation_seeds"]]
+    return runs
+
+
+def parse_shard(text: str) -> tuple[int, int]:
+    """"i/n" -> (i, n), 1-based."""
+    i, _, n = text.partition("/")
+    if not (i.isdigit() and n.isdigit() and 1 <= int(i) <= int(n)):
+        raise ValueError(f"--shard must be i/n with 1 <= i <= n, got {text!r}")
+    return int(i), int(n)
+
+
+def take_shard(items: list, shard: str | None) -> list:
+    """Every n-th item starting at the i-th, so each shard gets a mix of methods."""
+    if not shard:
+        return items
+    i, n = parse_shard(shard)
+    return items[i - 1::n]
+
+
 def done_info(path: Path) -> dict | None:
     """done.json of a finished training run, or None."""
     marker = path / "done.json"

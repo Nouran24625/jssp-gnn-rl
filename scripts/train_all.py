@@ -4,6 +4,7 @@ unfinished ones continue from last.pt, so just run it again after a Colab discon
 
     python scripts/train_all.py --group main
     python scripts/train_all.py --group ablations
+    python scripts/train_all.py --only gnn_ppo mlp_ppo --shard 1/2    # half of the runs, e.g. one account
 """
 from __future__ import annotations
 
@@ -16,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from jssp.experiments import (check_resumable, done_info, expert_file,  # noqa: E402
-                              imitation_cap, load_experiments, run_dir, train_run, training_config,
-                              tuned_overrides)
+                              imitation_cap, load_experiments, planned_runs, run_dir,  # noqa: E402
+                              take_shard, train_run, training_config, tuned_overrides)
 
 
 def main() -> None:
@@ -29,20 +30,21 @@ def main() -> None:
     parser.add_argument("--only", nargs="+", help="run names, e.g. gnn_ppo abl_k0")
     parser.add_argument("--seeds", type=int, nargs="+", help="a subset of the configured seeds")
     parser.add_argument("--no-tuning", action="store_true", help="use the default hyperparameters")
+    parser.add_argument("--shard", help="i/n: of the selected runs, only every n-th from the i-th")
     parser.add_argument("--device")
     args = parser.parse_args()
 
     exp = load_experiments(args.config, args.results)
     tuned = {} if args.no_tuning else tuned_overrides(exp)
-    jobs = []
-    if args.group in ("main", "all"):
-        # All GNN-PPO seeds come first: their wall time is the imitation cap.
-        jobs += [(name, s) for name in exp["methods"] for s in exp["seeds"]]
-    if args.group in ("ablations", "all"):
-        jobs += [(name, s) for name in exp["ablations"] for s in exp["ablation_seeds"]]
-    jobs = [(n, s) for n, s in jobs
+    jobs = [(n, s) for n, s in planned_runs(exp, args.group)
             if (not args.only or n in args.only) and (args.seeds is None or s in args.seeds)]
-
+    jobs = take_shard(jobs, args.shard)
+    if not args.no_tuning:  # never fall back to untuned defaults silently
+        needed = {"gnn_ppo" if n in exp["ablations"] else n for n, _ in jobs}
+        if needed - set(tuned):
+            sys.exit(f"best.yaml has no tuned settings for {sorted(needed - set(tuned))}: "
+                     "finish their tuning (and merge the tuning folders), or pass --no-tuning")
+    print(f"{len(jobs)} runs: " + ", ".join(f"{n}_s{s}" for n, s in jobs))
     failed = []
     for i, (name, seed) in enumerate(jobs):
         path = run_dir(exp, name, seed)

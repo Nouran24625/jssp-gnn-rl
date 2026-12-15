@@ -129,3 +129,56 @@ def test_report_and_slides_without_results_are_pending(tmp_path):
     headings = [p.text for p in doc.paragraphs if p.style.name == "Heading 1"]
     assert [int(h.split(".")[0]) for h in headings] == list(range(2, 12))  # 1 is the title page
     assert "[pending run]" in "".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
+
+
+def test_shards_partition_the_runs():
+    from jssp.experiments import load_experiments, planned_runs, take_shard
+
+    runs = planned_runs(load_experiments("configs/experiments.yaml"), "main")
+    a, b = take_shard(runs, "1/2"), take_shard(runs, "2/2")
+    assert sorted(a + b) == sorted(runs) and not set(a) & set(b)
+    assert {name for name, _ in a} == {name for name, _ in runs}  # every shard gets every method
+    for bad in ("0/2", "3/2", "2", "a/b"):
+        with pytest.raises(ValueError):
+            take_shard(runs, bad)
+
+
+def _fake_run(root, name, budget, iterations, done, best=100.0):
+    run = root / name
+    run.mkdir(parents=True)
+    (run / "config.yaml").write_text(f"budget_transitions: {budget}\n")
+    pd.DataFrame({"iteration": range(1, iterations + 1)}).to_csv(run / "train_log.csv", index=False)
+    if done:
+        (run / "done.json").write_text(
+            f'{{"best": {best}, "best_iteration": 1, "wall_s": 1, "device": "cpu"}}')
+
+
+def test_merge_keeps_the_further_run_and_reports_conflicts(tmp_path):
+    import yaml
+
+    a, b, out = tmp_path / "a", tmp_path / "b", tmp_path / "out"
+    for i in range(4):
+        _fake_run(a / "tuning" / "runs", f"gnn_ppo_c{i}", 1_000_000, 3, True, best=100 - i)
+        _fake_run(b / "tuning" / "runs", f"mlp_ppo_c{i}", 1_000_000, 3, True, best=100 + i)
+    _fake_run(a / "runs", "gnn_ppo_s0", 4_000_000, 5, False)
+    _fake_run(b / "runs", "gnn_ppo_s0", 4_000_000, 9, True)
+
+    def merge():
+        return subprocess.run([sys.executable, "scripts/merge_results.py", str(a), str(b), "--out",
+                               str(out)], cwd=ROOT, capture_output=True, text=True)
+
+    done = merge()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (out / "runs" / "gnn_ppo_s0" / "done.json").exists()
+    best = yaml.safe_load((out / "tuning" / "best.yaml").read_text())
+    assert set(best) == {"gnn_ppo", "mlp_ppo"}
+    assert best["gnn_ppo"] != best["mlp_ppo"]  # lowest score: config 3 for GNN, config 0 for MLP
+    assert merge().returncode == 0  # repeating changes nothing
+
+    _fake_run(a / "runs", "mlp_ppo_s0", 4_000_000, 9, True, best=1)
+    _fake_run(b / "runs", "mlp_ppo_s0", 4_000_000, 9, True, best=2)
+    _fake_run(a / "runs", "mlp_ppo_s1", 6_400_000, 9, True)  # an old budget
+    done = merge()
+    assert done.returncode != 0
+    assert "differ" in done.stderr and "expected 4000000" in done.stderr
+    assert not (out / "runs" / "mlp_ppo_s1").exists()

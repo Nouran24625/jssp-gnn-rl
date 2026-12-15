@@ -347,6 +347,7 @@ class Runner:
                 info = json.loads(marker.read_text())
                 rows.append({"run": marker.parent.name, "stage": stage,
                              "experiment_config": self.exp["name"], "device": info.get("device"),
+                             "concurrent": info.get("concurrent", 1),
                              "wall_s": info["wall_s"], "iterations": info["iteration"],
                              "transitions": info.get("transitions"), "samples": info.get("samples"),
                              "best_val_makespan": info["best"],

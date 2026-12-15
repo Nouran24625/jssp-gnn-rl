@@ -358,6 +358,7 @@ def setup(r: Report, res: Results) -> None:
          "that of GNN-PPO"],
         ["Validation", "greedy on 100 instances; best checkpoint at medium severity"],
     ]), "Fixed settings (configs/).")
+    r.text(res.devices_sentence())
     r.table(res.tuning_table(), "Tuning: four configurations for each learned method, one seed, "
             "validation set only.")
     r.heading("Protocol, metrics and statistics", 2)

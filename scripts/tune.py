@@ -4,9 +4,11 @@ evaluate test instances). Resumable: finished runs are skipped, unfinished ones 
 
     python scripts/tune.py                       # all methods, then writes best.yaml
     python scripts/tune.py --only gnn_ppo mlp_ppo
+    python scripts/tune.py --only gnn_ppo --configs 0 2    # part of a grid (parallel processes)
 
 Output in <results>/tuning/: runs/<method>_c<i>/, tuning.csv (every configuration, including failed
-ones) and best.yaml (the winner of each method, read by train_all.py).
+ones) and best.yaml (the winner of each method whose whole grid has finished, read by train_all.py;
+winners of methods tuned elsewhere and already in the file are kept).
 """
 from __future__ import annotations
 
@@ -30,12 +32,49 @@ def configurations(grid: dict) -> list[dict]:
     return [dict(zip(grid, values)) for values in itertools.product(*grid.values())]
 
 
+def summarise_tuning(exp: dict) -> tuple[dict, list[str]]:
+    """Write tuning.csv and best.yaml from the finished runs. Returns (best, incomplete methods)."""
+    spec = load_yaml(exp["tune_grid"])
+    out = exp["results"] / "tuning"
+    best_file = out / "best.yaml"
+    best = yaml.safe_load(best_file.read_text()) if best_file.exists() else {}
+    rows, incomplete = [], []
+    for method, settings in spec["methods"].items():
+        grid = configurations(settings["grid"])
+        scores = []
+        for i, params in enumerate(grid):
+            path = out / "runs" / f"{method}_c{i}"
+            info = done_info(path)
+            row = {"method": method, "config": i, "seed": spec["seed"], "params": json.dumps(params)}
+            if info is None:
+                failed = path / "failed.json"
+                row |= {"status": "failed" if failed.exists() else "not_run",
+                        "error": json.loads(failed.read_text())["error"] if failed.exists() else ""}
+            else:
+                row |= {"status": "ok", "val_makespan_medium": info["best"],
+                        "best_iteration": info["best_iteration"], "wall_s": info["wall_s"],
+                        "device": info["device"]}
+                scores.append((info["best"], i, params))
+            rows.append(row)
+        if len(scores) == len(grid):
+            _, i, params = min(scores, key=lambda s: s[:2])
+            best[method] = params
+            rows[-len(grid) + i]["selected"] = True
+        else:  # no winner from a partial grid: that would be unequal tuning effort
+            incomplete.append(f"{method} ({len(scores)}/{len(grid)} finished)")
+    pd.DataFrame(rows).to_csv(out / "tuning.csv", index=False)
+    if best:
+        best_file.write_text(yaml.safe_dump(best, sort_keys=False))
+    return best, incomplete
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "experiments.yaml")
     parser.add_argument("--results", type=Path, help="default: Drive on Colab, else results/")
     parser.add_argument("--only", nargs="+", help="methods to run")
+    parser.add_argument("--configs", type=int, nargs="+", help="grid indices to train (default: all)")
     parser.add_argument("--device")
     args = parser.parse_args()
 
@@ -47,7 +86,7 @@ def main() -> None:
     sizes = {m: len(g) for m, g in grids.items()}
     if set(sizes.values()) != {spec["size_per_method"]}:
         raise ValueError(f"unequal tuning effort: {sizes}")
-    if "imitation" in grids and not expert_file(exp).exists():
+    if "imitation" in (args.only or grids) and not expert_file(exp).exists():
         raise FileNotFoundError(f"{expert_file(exp)} is missing: run scripts/gen_expert_data.py first")
     budget = budgets(exp)["tune"]
     seed = spec["seed"]
@@ -56,6 +95,8 @@ def main() -> None:
         if args.only and method not in args.only:
             continue
         for i, params in enumerate(grid):
+            if args.configs and i not in args.configs:
+                continue
             path = out / "runs" / f"{method}_c{i}"
             print(f"=== {method} configuration {i + 1}/{len(grid)}: {params}", flush=True)
             try:
@@ -78,36 +119,19 @@ def main() -> None:
                 (path / "failed.json").write_text(json.dumps(
                     {"error": f"{type(error).__name__}: {error}"}) + "\n")
 
-    rows, best, incomplete = [], {}, []
-    for method, grid in grids.items():
-        scores = []
-        for i, params in enumerate(grid):
-            path = out / "runs" / f"{method}_c{i}"
-            info = done_info(path)
-            row = {"method": method, "config": i, "seed": seed, "params": json.dumps(params)}
-            if info is None:
-                failed = path / "failed.json"
-                row |= {"status": "failed" if failed.exists() else "not_run",
-                        "error": json.loads(failed.read_text())["error"] if failed.exists() else ""}
-            else:
-                row |= {"status": "ok", "val_makespan_medium": info["best"],
-                        "best_iteration": info["best_iteration"], "wall_s": info["wall_s"],
-                        "device": info["device"]}
-                scores.append((info["best"], i, params))
-            rows.append(row)
-        if len(scores) == len(grid):
-            _, i, params = min(scores, key=lambda s: s[:2])
-            best[method] = params
-            rows[-len(grid) + i]["selected"] = True
-        else:
-            incomplete.append(f"{method} ({len(scores)}/{len(grid)} finished)")
-    pd.DataFrame(rows).to_csv(out / "tuning.csv", index=False)
+    best, incomplete = summarise_tuning(exp)
+    print(f"tuning.csv written; best.yaml holds {best or 'nothing yet'}")
     if incomplete:
-        # No winner is chosen from a partial grid: that would be unequal tuning effort.
-        print(f"incomplete grids, best.yaml not written: {', '.join(incomplete)}")
-        sys.exit(1)
-    (out / "best.yaml").write_text(yaml.safe_dump(best, sort_keys=False))
-    print(f"wrote {out / 'tuning.csv'} and {out / 'best.yaml'}: {best}")
+        print(f"incomplete grids (no winner chosen): {', '.join(incomplete)}")
+    # Fail if something this call was asked to do is not done.
+    asked = args.only or list(grids)
+    if args.configs:
+        missing = [f"{m}_c{i}" for m in asked for i in args.configs
+                   if done_info(out / "runs" / f"{m}_c{i}") is None]
+    else:
+        missing = [m for m in asked if any(line.startswith(f"{m} ") for line in incomplete)]
+    if missing:
+        sys.exit(f"not finished: {', '.join(missing)}")
 
 
 if __name__ == "__main__":

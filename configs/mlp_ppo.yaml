@@ -1,12 +1,12 @@
 # MLP-PPO baseline, main runs (PLAN.md section 5): per-candidate MLP, no message passing. Same PPO,
 # masking, budget, validation and settings as configs/gnn_ppo.yaml; only the model differs.
-# budget_transitions is PROVISIONAL: T_main is frozen after the pilot, the same value as GNN-PPO.
+# T_main: the same value as GNN-PPO.
 name: mlp_ppo
 size: [10, 10]
 severity: medium
 batch: 64                     # B parallel episodes per PPO iteration
-budget_transitions: 6400000   # T_main (provisional)
-snapshot_budgets: [3200000]   # T_abl = T_main / 2: best-val checkpoint kept for the ablations
+budget_transitions: 4000000   # T_main: about 30 min of training on a T4 (PLAN.md section 7)
+snapshot_budgets: [2000000]   # T_abl = T_main / 2: best-val checkpoint kept for the ablations
 device: auto                  # auto | cuda | mps | cpu
 model: {type: mlp, hidden: 64}   # same width as the GNN
 ppo:

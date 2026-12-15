@@ -2,7 +2,7 @@
 # trained by behaviour cloning on CP-SAT expert pairs: 1000 static 10x10 training instances,
 # made on the Mac with `scripts/gen_expert_data.py --size 10x10 --count 1000`.
 # Selection and validation as GNN-PPO (greedy val makespan at severity medium).
-# max_wall_s is PROVISIONAL: set to GNN-PPO's training wall time at T_main once that is frozen.
+# max_wall_s stays null here: train_all.py and tune.py set it to the GNN-PPO training wall time.
 name: imitation
 method: imitation
 size: [10, 10]
