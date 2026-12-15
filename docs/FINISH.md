@@ -45,9 +45,8 @@ Training is finished for every other method; the same command pattern resumes an
 
 ## 2. Download the Colab GAT / sparse runs and merge them
 1. In Colab, let the phase-3 cell finish (or stop it). Runs resume if you start it again; see `colab/run_all.ipynb`.
-   Ablation cell: `!python scripts/train_parallel.py --group ablations --procs 2 --device cuda`.
-   (It skips finished runs, including `abl_static` and `abl_k0`'s absence is harmless: it would train `abl_k0`
-   again, so add `--only abl_gat abl_sparse` to the command to avoid that: `abl_k0` was trained on the Mac.)
+   Ablation cell (only the two still missing; `abl_k0` was trained on the Mac and `abl_static` is done):
+   `!python scripts/train_parallel.py --group ablations --only abl_gat abl_sparse --procs 2 --device cuda`.
 2. In Google Drive, download the folder `MyDrive/jssp-gnn-rl/results` (right-click, Download). You get a zip.
 3. Look at what would happen, then do it (the helper never touches anything except `abl_gat_s*` and `abl_sparse_s*`):
 ```bash
