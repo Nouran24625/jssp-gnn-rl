@@ -7,3 +7,21 @@ student_id: "320230066"
 department: "AI & Data Science"
 instructor: "Dr. Ahmed Baioumy"
 submission_date: "20 December 2026"
+
+# Slide theme, read by report/theme.py. Colours are hex RGB; fonts must be installed on the
+# computer that shows the slides (these are standard on a Mac).
+theme:
+  name: stamp
+  background: "2B3247"
+  panel: "EFE6CC"
+  panel_rule: "2B3247"
+  text: "EFE6CC"
+  ink: "2B3247"
+  header: "2B3247"
+  header_text: "EFE6CC"
+  row_alt: "E4D8B8"
+  halftone: "FFFFFF"
+  title_font: "Baskerville"
+  body_font: "Gill Sans"
+  numeral_font: "Baskerville"
+  side_label: "JOB-SHOP SCHEDULING  ·  AID 428  ·  E-JUST"

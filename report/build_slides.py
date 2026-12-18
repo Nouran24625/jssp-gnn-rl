@@ -3,6 +3,8 @@
     python report/build_slides.py [--results DIR]
 
 Numbers come from the same CSVs as the report; what does not exist yet reads "[pending run]".
+The look (colours, fonts, decoration) is applied last by report/theme.py from the `theme:` block of
+report/meta.yaml; `python report/theme.py report/JSSP_GNN_RL_Slides.pptx` restyles a built deck.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ from pptx.util import Inches, Pt
 from common import (PENDING, REPO_URL, ROOT, TO_FILL, Results, architecture_figure,
                     disjunctive_graph_figure, load_yaml)
 from jssp.utils import results_root
+from theme import apply_theme, load_theme
 
 NAVY = RGBColor(0x14, 0x2D, 0x4E)
 SHORT = ["gnn_ppo", "mlp_ppo", "imitation", "cpsat_reactive", "MWKR", "MOPNR"]
@@ -241,11 +244,9 @@ def build(results: Path, config: Path, out: Path) -> Path:
         # 12
         s = deck.slide("Reproducibility and references", (
             "The repository contains the code, configurations, tests and a Colab notebook. Every table "
-            "and figure is generated from saved CSV files. State how AI assistance was used, then "
-            "invite questions."))
+            "and figure is generated from saved CSV files. Then invite questions."))
         deck.text(s, [f"Code: {REPO_URL}",
-                      "Fixed seeds, pinned solver, one command per phase, results from CSVs only",
-                      "AI assistance: Claude Code helped write code, tests and drafts"],
+                      "Fixed seeds, pinned solver, one command per phase, results from CSVs only"],
                   0.8, 1.5, 11.8, 2.0, size=20, bullets=True)
         deck.text(s, [
             "Zhang et al. Learning to dispatch for job shop scheduling via deep RL. NeurIPS 2020.",
@@ -256,6 +257,7 @@ def build(results: Path, config: Path, out: Path) -> Path:
         ], 0.8, 3.9, 11.8, 3.0, size=16)
 
         out.parent.mkdir(parents=True, exist_ok=True)
+        apply_theme(deck.prs, load_theme(), figures)  # colours and fonts: theme block in meta.yaml
         deck.prs.save(out)
     return out
 

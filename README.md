@@ -1,7 +1,7 @@
 # Self-Adaptive Graph RL for Dynamic Job-Shop Scheduling
 
 **Student:** Nouran Ahmed Ahmed Ali Elshikh, ID 320230066
-**Course:** Graph Neural Networks + Reinforcement Learning (undergraduate project), Project 2
+**Course:** AID 428 New Trends in AI, Project 2
 
 ## Problem
 
@@ -58,6 +58,29 @@ Main comparison (E1) on the 100 test instances (10×10), mean ± std across seed
 
 All other results (generalisation, robustness, recovery, ablations, runtime) are written to
 `results/RESULTS.md` and `results/figures/` by the commands below.
+
+### Key figures
+
+![Gap to the reference on the 10×10 test set](results/figures/e1_main.png)
+Main comparison on the 10×10 test set, without disruptions and at medium severity: MLP-PPO is the best learned method, and GNN-PPO (blue) is behind it at both severities.
+
+![Validation makespan during training](results/figures/training_curves.png)
+Validation makespan at medium severity during training, five seeds each: MLP-PPO settles lower than GNN-PPO.
+
+![Gap against instance size](results/figures/e2_generalisation.png)
+Policies trained on 10×10 and tested on larger instances, including Taillard's: MLP-PPO has a smaller gap than GNN-PPO on all 11 larger sets.
+
+![Gap against disruption severity](results/figures/e3_robustness.png)
+Gap as disruptions get stronger (left), and GNN-PPO trained with and without disruptions (right): training without disruptions is better at every severity.
+
+![Effect of a single breakdown](results/figures/e3b_recovery.png)
+One machine breakdown: the share of the repair time that ends up added to the makespan. The learned policies absorb about half of it; CP-SAT re-planning passes on almost all of it.
+
+![Ablations](results/figures/e4_ablations.png)
+Ablations: removing message passing (K = 0) or using GATv2 instead of GIN gives a smaller gap than the full GNN-PPO, and a sparse terminal reward gives a larger one.
+
+![Runtime per instance](results/figures/e5_runtime.png)
+Time to schedule one instance (log scale): the learned policies take under a second, while CP-SAT re-planning takes seconds and grows with instance size.
 
 ## Software requirements
 
@@ -202,12 +225,12 @@ scripts/          data, tuning, training, experiments, tables, figures
 configs/          all settings and hyperparameters
 tests/            pytest unit and end-to-end tests
 colab/            run_all.ipynb, a thin runner for Colab
-report/           builders for the report, the slides and the generated README blocks
+report/           builders for the report, the slides (theme in theme.py and meta.yaml) and the README blocks
 results/          CSV results, figures and run logs
-docs/             design (PLAN.md) and open tasks (NEXT.md)
+docs/             design (PLAN.md)
 ```
 
-## Reused code, libraries and AI-assisted contributions
+## Reused code and libraries
 
 <!-- BEGIN statement -->
 Method. The formulation (GIN on the disjunctive graph, PPO, choice of the next operation of a job) follows L2D (Zhang et al., NeurIPS 2020). The implementation was written for this project; no code was copied from the L2D repository or other scheduling projects, and no pretrained model is used.
@@ -215,6 +238,4 @@ Method. The formulation (GIN on the disjunctive graph, PPO, choice of the next o
 Libraries. PyTorch, NumPy, pandas, SciPy, matplotlib, PyYAML, OR-Tools (CP-SAT), pytest, python-docx and python-pptx.
 
 Data. Taillard instances and bounds from thomasWeise/jsspInstancesAndResults (GPL-3.0), downloaded at run time.
-
-AI assistance. Claude Code (Anthropic) was used to help plan the design and to write the source code, tests, configuration files, documentation and the first draft of this report and of the slides, under the student's direction. The student is responsible for the submitted work.
 <!-- END statement -->

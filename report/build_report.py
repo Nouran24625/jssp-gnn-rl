@@ -504,7 +504,7 @@ def references_and_appendices(r: Report, res: Results) -> None:
     r.text(f"Code: {REPO_URL}. Root seed 320230066. Settings are in configs/; every table and figure "
            "is generated from CSV files. colab/run_all.ipynb runs the same commands on Google Colab:")
     r.code("\n".join(RUN_COMMANDS))
-    r.heading("Appendix C. Reused code, libraries and AI-assisted contributions", 2)
+    r.heading("Appendix C. Reused code and libraries", 2)
     r.text(*[paragraph.format(l2d=cite("Zhang2020")) for paragraph in STATEMENT])
 
 

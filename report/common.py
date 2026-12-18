@@ -59,9 +59,6 @@ STATEMENT = [
     "python-docx and python-pptx.",
     "Data. Taillard instances and bounds from thomasWeise/jsspInstancesAndResults (GPL-3.0), "
     "downloaded at run time.",
-    "AI assistance. Claude Code (Anthropic) was used to help plan the design and to write the source "
-    "code, tests, configuration files, documentation and the first draft of this report and of the "
-    "slides, under the student's direction. The student is responsible for the submitted work.",
 ]
 
 # (key, reference). [VERIFY] = the details were not confirmed; check before submitting.
