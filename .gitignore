@@ -17,3 +17,8 @@ docs/GNN_RL_Undergraduate_Project_Assignment.docx
 # Expert pairs (large; regenerate with scripts/gen_expert_data.py). The .csv/.json summaries are kept.
 results/expert/*.npz
 results/expert/.*
+
+results/runs/
+results/raw/
+results/logs/
+results/environment_*.txt

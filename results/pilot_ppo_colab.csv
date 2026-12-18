@@ -1,0 +1,2 @@
+size,severity,device,device_name,batch,iterations,transitions_per_iteration,s_per_iteration_mean,s_per_iteration_std,rollout_s_mean,update_s_mean,trans_per_s,torch_threads,parameters,machine,python,torch
+10x10,medium,cuda,Tesla T4,64,5,7680,3.222,0.38,2.071,1.151,2384.0,1,75460,Linux x86_64,3.13.18,2.14.1+cu130

@@ -19,41 +19,41 @@ The policy is compared with dispatching rules, CP-SAT (offline and re-planning),
 ## Results summary
 
 <!-- BEGIN results -->
-Main comparison (E1) on the 100 test instances (10×10), mean ± std across seeds. Evaluation units completed: [pending run].
+Main comparison (E1) on the 100 test instances (10×10), mean ± std across seeds. 428 of 428 evaluation units are complete, with 0 failed and 0 infeasible schedules.
 
 **No disruptions**
 
 | Method | Makespan | Gap % | Tardiness | Utilisation | Feasible % |
 | --- | --- | --- | --- | --- | --- |
-| FIFO | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| SPT | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| LPT | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| MWKR | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| MOPNR | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| CR | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| Random | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| CP-SAT (offline, capped) | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| CP-SAT re-planning | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| GNN-PPO (proposed) | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| MLP-PPO (RL, no GNN) | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| Imitation GNN (GNN, no RL) | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
+| FIFO | 992.8 | 22.38 | 845.8 | 0.504 | 100.0 |
+| SPT | 991.7 | 22.34 | 478.6 | 0.505 | 100.0 |
+| LPT | 1091.2 | 34.62 | 1247.8 | 0.460 | 100.0 |
+| MWKR | 948.1 | 16.86 | 1085.3 | 0.527 | 100.0 |
+| MOPNR | 951.8 | 17.35 | 895.2 | 0.525 | 100.0 |
+| CR | 1013.6 | 25.02 | 669.9 | 0.494 | 100.0 |
+| Random | 1022.6 ± 3.3 | 26.12 ± 0.38 | 843.8 ± 27.0 | 0.490 ± 0.001 | 100.0 |
+| CP-SAT (offline, capped) | 811.0 | 0.00 | 532.9 | 0.615 | 100.0 |
+| CP-SAT re-planning | 813.5 | 0.30 | 446.0 | 0.613 | 100.0 |
+| GNN-PPO (proposed) | 956.4 ± 23.9 | 17.96 ± 2.96 | 820.6 ± 124.5 | 0.522 ± 0.013 | 100.0 |
+| MLP-PPO (RL, no GNN) | 904.0 ± 3.5 | 11.42 ± 0.42 | 800.9 ± 51.7 | 0.552 ± 0.002 | 100.0 |
+| Imitation GNN (GNN, no RL) | 933.1 ± 3.4 | 15.05 ± 0.43 | 761.9 ± 63.1 | 0.535 ± 0.002 | 100.0 |
 
 **Medium disruptions**
 
 | Method | Makespan | Gap % | Tardiness | Utilisation | Feasible % |
 | --- | --- | --- | --- | --- | --- |
-| FIFO | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| SPT | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| LPT | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| MWKR | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| MOPNR | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| CR | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| Random | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| CP-SAT (offline, capped) | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| CP-SAT re-planning | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| GNN-PPO (proposed) | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| MLP-PPO (RL, no GNN) | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
-| Imitation GNN (GNN, no RL) | [pending run] | [pending run] | [pending run] | [pending run] | [pending run] |
+| FIFO | 1602.1 | 30.23 | 5169.4 | 0.380 | 100.0 |
+| SPT | 1600.8 | 30.20 | 4119.7 | 0.381 | 100.0 |
+| LPT | 1752.7 | 42.72 | 5876.6 | 0.348 | 100.0 |
+| MWKR | 1535.4 | 24.78 | 5595.4 | 0.397 | 100.0 |
+| MOPNR | 1528.6 | 24.21 | 5359.8 | 0.399 | 100.0 |
+| CR | 1713.6 | 39.29 | 4711.5 | 0.357 | 100.0 |
+| Random | 1655.2 ± 1.9 | 34.58 ± 0.08 | 5029.5 ± 19.2 | 0.369 ± 0.000 | 100.0 |
+| CP-SAT (offline, capped) | 1234.2 | 0.00 | 3408.5 | 0.491 | 100.0 |
+| CP-SAT re-planning | 1497.0 | 21.63 | 4613.3 | 0.407 | 100.0 |
+| GNN-PPO (proposed) | 1519.9 ± 23.4 | 23.52 ± 1.95 | 5001.0 ± 245.6 | 0.400 ± 0.006 | 100.0 |
+| MLP-PPO (RL, no GNN) | 1473.9 ± 3.1 | 19.62 ± 0.24 | 5266.1 ± 59.3 | 0.414 ± 0.001 | 100.0 |
+| Imitation GNN (GNN, no RL) | 1536.9 ± 5.8 | 24.87 ± 0.44 | 5030.1 ± 180.6 | 0.397 ± 0.001 | 100.0 |
 <!-- END results -->
 
 All other results (generalisation, robustness, recovery, ablations, runtime) are written to
@@ -184,10 +184,10 @@ Development, tests and expert data: an Apple M3 Mac. Training target: Google Col
 <!-- BEGIN hardware -->
 | Recorded from the runs | Value |
 | --- | --- |
-| Training and evaluation: Python | [pending run] |
-| Training and evaluation: torch | [pending run] |
-| Training and evaluation: GPU | [pending run] |
-| Training and evaluation: ortools | [pending run] |
+| Training and evaluation: Python | 3.13.18 |
+| Training and evaluation: torch | 2.14.1+cu130 |
+| Training and evaluation: GPU | Tesla T4 |
+| Training and evaluation: ortools | 9.15.6755 |
 
 Expert data: 1000 static 10x10 training instances, 1000 solved to proven optimality by CP-SAT (100000 state-action pairs, 118 s on Darwin arm64).
 <!-- END hardware -->
