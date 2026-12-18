@@ -20,7 +20,7 @@ from common import (PENDING, REPO_URL, ROOT, TO_FILL, Results, architecture_figu
 from jssp.utils import results_root
 
 NAVY = RGBColor(0x14, 0x2D, 0x4E)
-SHORT = ["gnn_ppo", "mlp_ppo", "imitation", "cpsat_reactive", "MOPNR", "SPT"]
+SHORT = ["gnn_ppo", "mlp_ppo", "imitation", "cpsat_reactive", "MWKR", "MOPNR"]
 
 
 class Deck:
@@ -183,7 +183,9 @@ def build(results: Path, config: Path, out: Path) -> Path:
                       left, 1.35, 6, 0.4, size=18, bold=True)
             deck.table(s, (["Method", "Makespan", "Gap %"], [row[:3] for row in rows]), left, 1.85, 6,
                        size=13, row_height=0.45, first_width=2.9)
-        deck.text(s, [res.comparison("mlp_ppo", "medium")], 0.6, 6.0, 12.1, 1.2, size=15)
+        deck.text(s, ["MLP-PPO is the best learned method; GNN-PPO is behind it at both severities "
+                      "(Holm-adjusted p < 0.001) and does not beat the best rule."],
+                  0.6, 6.0, 12.1, 1.2, size=15)
 
         # 8
         s = deck.slide("Generalisation to larger instances", " ".join(
@@ -227,8 +229,12 @@ def build(results: Path, config: Path, out: Path) -> Path:
                       "Trained on 10×10 and one severity; light tuning (4 configurations, 1 seed)",
                       "Time-capped CP-SAT; one breakdown probe setting"],
                   0.8, 1.5, 11.8, 1.8, size=20, bullets=True)
-        deck.text(s, ["Conclusion", res.comparison("mlp_ppo", "medium"),
-                      res.comparison("cpsat_reactive", "medium")], 0.8, 3.5, 11.8, 2.3, size=18)
+        deck.text(s, ["Conclusion",
+                      "GNN-PPO did not beat MLP-PPO: worse on 10×10 and on all 11 larger sets",
+                      "K = 0 and GATv2 beat GIN; static training beat disruption training",
+                      "MLP-PPO beats CP-SAT re-planning at medium and high severity, 27× faster",
+                      "Rules (MWKR, MOPNR) still win on 50- and 100-job Taillard instances"],
+                  0.8, 3.3, 11.8, 2.8, size=16)
         deck.text(s, ["Future work: machine nodes, multi-size training, delayable or revocable actions"],
                   0.8, 6.2, 11.8, 0.6, size=18)
 

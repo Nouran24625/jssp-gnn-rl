@@ -152,6 +152,18 @@ def title_page(r: Report, res: Results, meta: dict) -> None:
     r.page_break()
 
 
+FINDINGS = (
+    "The graph encoder did not pay off in this setting. MLP-PPO, the same PPO without a graph network, "
+    "gave shorter schedules than GNN-PPO on the 10×10 test set without disruptions (904.0 against "
+    "956.4) and at medium severity (1473.9 against 1519.9), and on all 11 larger sets; GNN-PPO also "
+    "varied more across seeds. In the ablations, removing message passing (K = 0) or replacing GIN "
+    "with GATv2 made GNN-PPO better, and training without disruptions was better at every severity. "
+    "The positive result is MLP-PPO: it beat every dispatching rule on 10×10 and on the larger sets up "
+    "to 20×20, and at medium and high severity it beat CP-SAT re-planning (gap 19.62% and 23.79% "
+    "against 21.63% and 28.62%) and schedules a 10×10 instance about 27 times faster. On Taillard instances with 50 or more "
+    "jobs the MWKR and MOPNR rules beat every learned policy.")
+
+
 def abstract(r: Report, res: Results) -> None:
     r.heading("2. Abstract")
     r.text(
@@ -165,8 +177,7 @@ def abstract(r: Report, res: Results) -> None:
         "and larger instances (including Taillard's benchmarks), a sweep of disruption severity, a "
         "single-breakdown recovery probe, ablations and runtime, over five training seeds.")
     r.text(" ".join([res.headline("none"), res.headline("medium")]))
-    r.text("Conclusion. " + " ".join([res.comparison("mlp_ppo", "medium"),
-                                      res.comparison("imitation", "medium")]))
+    r.text("Conclusion. " + FINDINGS)
 
 
 def introduction(r: Report, res: Results) -> None:
@@ -400,6 +411,9 @@ def results_section(r: Report, res: Results, figures: Path) -> None:
     r.table(res.generalisation_table(), "Gap % by size; policies trained on 10×10.", size=7)
     r.figure(res.figure("e2_generalisation", figures), "Gap against instance size.")
     r.text(*[res.generalisation_sentence(m) for m in ("gnn_ppo", "mlp_ppo", "imitation")])
+    r.text("MLP-PPO has a smaller gap than GNN-PPO on all 11 sets. It beats the best rule up to "
+           "20×20, is level with it on the Taillard sets with 30 jobs, and loses on those with 50 and "
+           "100 jobs (taillard_100x20: 12.60% against 8.31% for MWKR).")
     r.heading("8.3 Robustness to disruption severity (E3)", 2)
     r.table(res.robustness_table(), "Gap % by severity (test set).", size=8)
     r.figure(res.figure("e3_robustness", figures), "Left: methods. Right: disruption-trained against "
@@ -462,6 +476,7 @@ def discussion(r: Report, res: Results) -> None:
 
 def conclusion(r: Report, res: Results) -> None:
     r.heading("10. Conclusion and future work")
+    r.text(FINDINGS)
     r.text(res.headline("medium"))
     r.text(" ".join(res.comparison(m, "medium") for m in ("mlp_ppo", "imitation", "cpsat_reactive")))
     r.text(res.recovery_sentence())

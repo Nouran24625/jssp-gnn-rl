@@ -89,9 +89,9 @@ REFERENCES = [
     ("Gilmer2017", "Gilmer, J., Schoenholz, S. S., Riley, P. F., Vinyals, O., & Dahl, G. E. (2017). "
      "Neural message passing for quantum chemistry. International Conference on Machine Learning."),
     ("Roy1964", "Roy, B., & Sussmann, B. (1964). Les problèmes d'ordonnancement avec contraintes "
-     "disjonctives. Note DS No. 9 bis, SEMA, Paris. [VERIFY]"),
+     "disjonctives. Note DS No. 9 bis, SEMA, Paris."),
     ("Balas1969", "Balas, E. (1969). Machine sequencing via disjunctive graphs: an implicit "
-     "enumeration algorithm. Operations Research, 17(6), 941-957. [VERIFY]"),
+     "enumeration algorithm. Operations Research, 17(6), 941-957."),
     ("Blazewicz2000", "Błażewicz, J., Pesch, E., & Sterna, M. (2000). The disjunctive graph machine "
      "representation of the job shop scheduling problem. European Journal of Operational Research, "
      "127(2), 317-331."),
@@ -405,9 +405,9 @@ class Results:
             return f"{a} against {b} {label}: {PENDING}."
         direction = "shorter" if t["mean_diff_pct"] < 0 else "longer"
         verdict = "significant" if t["p_holm"] < 0.05 else "not significant"
-        return (f"{label.capitalize()}, {a} has a mean makespan of {t['mean_reference']:.1f} and {b} of "
-                f"{t['mean_other']:.1f} ({abs(t['mean_diff_pct']):.2f}% {direction} per instance; "
-                f"Holm-adjusted p = {t['p_holm']:.2g}, {verdict} at 0.05).")
+        return (f"{label.capitalize()}, {a} has a mean makespan of {t['mean_reference']:.1f} against "
+                f"{t['mean_other']:.1f} for {b}, so {a}'s schedules are {abs(t['mean_diff_pct']):.2f}% "
+                f"{direction} per instance (Holm-adjusted p = {t['p_holm']:.2g}, {verdict} at 0.05).")
 
     def generalisation_sentence(self, method: str) -> str:
         values = [self.value("e2_generalisation", s, g, "none", method)
